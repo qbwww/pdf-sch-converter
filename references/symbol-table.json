@@ -1,0 +1,144 @@
+{
+  "table_version": "1.0",
+  "rule_version": "scope-rules-v2",
+  "prefix_class_map": {
+    "R": "resistor",
+    "C": "capacitor",
+    "L": "inductor",
+    "D": "diode",
+    "LED": "led",
+    "U": "ic",
+    "Q": "transistor",
+    "J": "connector",
+    "P": "connector"
+  },
+  "outline_class_map": {
+    "rect_2pin": "resistor",
+    "parallel_2pin": "capacitor",
+    "coil_2pin": "inductor",
+    "triangle_bar_2pin": "diode",
+    "triangle_bar_arrows_2pin": "led",
+    "rect_multipin": "ic",
+    "three_terminal": "transistor",
+    "socket_multipin": "connector"
+  },
+  "symbols": [
+    {
+      "symbol_class": "resistor",
+      "pin_count": 2,
+      "symbol_key": "SCH_RESISTOR_2PIN",
+      "symbol_name": "Resistor",
+      "pin_geometry_template": "horizontal_axial",
+      "pin_numbering_rule": "left_to_right_1_to_2",
+      "outline_signature": "rect_2pin"
+    },
+    {
+      "symbol_class": "capacitor",
+      "pin_count": 2,
+      "symbol_key": "SCH_CAPACITOR_2PIN",
+      "symbol_name": "Capacitor",
+      "pin_geometry_template": "horizontal_parallel_plates",
+      "pin_numbering_rule": "left_to_right_1_to_2",
+      "outline_signature": "parallel_2pin"
+    },
+    {
+      "symbol_class": "inductor",
+      "pin_count": 2,
+      "symbol_key": "SCH_INDUCTOR_2PIN",
+      "symbol_name": "Inductor",
+      "pin_geometry_template": "horizontal_coil",
+      "pin_numbering_rule": "left_to_right_1_to_2",
+      "outline_signature": "coil_2pin"
+    },
+    {
+      "symbol_class": "diode",
+      "pin_count": 2,
+      "symbol_key": "SCH_DIODE_2PIN",
+      "symbol_name": "Diode",
+      "pin_geometry_template": "horizontal_triangle_bar",
+      "pin_numbering_rule": "anode_to_cathode_1_to_2",
+      "outline_signature": "triangle_bar_2pin"
+    },
+    {
+      "symbol_class": "led",
+      "pin_count": 2,
+      "symbol_key": "SCH_LED_2PIN",
+      "symbol_name": "LED",
+      "pin_geometry_template": "horizontal_triangle_bar_arrows",
+      "pin_numbering_rule": "anode_to_cathode_1_to_2",
+      "outline_signature": "triangle_bar_arrows_2pin"
+    },
+    {
+      "symbol_class": "ic",
+      "pin_count": 6,
+      "symbol_key": "SCH_IC_6PIN",
+      "symbol_name": "Generic IC 6",
+      "pin_geometry_template": "rect_dual_inline",
+      "pin_numbering_rule": "pin1_dot_counterclockwise",
+      "outline_signature": "rect_multipin"
+    },
+    {
+      "symbol_class": "ic",
+      "pin_count": 8,
+      "symbol_key": "SCH_IC_8PIN",
+      "symbol_name": "Generic IC 8",
+      "pin_geometry_template": "rect_dual_inline",
+      "pin_numbering_rule": "pin1_dot_counterclockwise",
+      "outline_signature": "rect_multipin"
+    },
+    {
+      "symbol_class": "ic",
+      "pin_count": 14,
+      "symbol_key": "SCH_IC_14PIN",
+      "symbol_name": "Generic IC 14",
+      "pin_geometry_template": "rect_dual_inline",
+      "pin_numbering_rule": "pin1_dot_counterclockwise",
+      "outline_signature": "rect_multipin"
+    },
+    {
+      "symbol_class": "ic",
+      "pin_count": 16,
+      "symbol_key": "SCH_IC_16PIN",
+      "symbol_name": "Generic IC 16",
+      "pin_geometry_template": "rect_dual_inline",
+      "pin_numbering_rule": "pin1_dot_counterclockwise",
+      "outline_signature": "rect_multipin"
+    },
+    {
+      "symbol_class": "transistor",
+      "pin_count": 3,
+      "symbol_key": "SCH_TRANSISTOR_3PIN",
+      "symbol_name": "Generic Transistor",
+      "pin_geometry_template": "base_collector_emitter",
+      "pin_numbering_rule": "base_1_collector_2_emitter_3",
+      "outline_signature": "three_terminal"
+    },
+    {
+      "symbol_class": "connector",
+      "pin_count": 2,
+      "symbol_key": "SCH_CONNECTOR_2PIN",
+      "symbol_name": "Generic Connector 2",
+      "pin_geometry_template": "socket_row",
+      "pin_numbering_rule": "marked_side_sequential",
+      "outline_signature": "socket_multipin"
+    },
+    {
+      "symbol_class": "connector",
+      "pin_count": 3,
+      "symbol_key": "SCH_CONNECTOR_3PIN",
+      "symbol_name": "Generic Connector 3",
+      "pin_geometry_template": "socket_row",
+      "pin_numbering_rule": "marked_side_sequential",
+      "outline_signature": "socket_multipin"
+    },
+    {
+      "symbol_class": "connector",
+      "pin_count": 4,
+      "symbol_key": "SCH_CONNECTOR_4PIN",
+      "symbol_name": "Generic Connector 4",
+      "pin_geometry_template": "socket_row",
+      "pin_numbering_rule": "marked_side_sequential",
+      "outline_signature": "socket_multipin"
+    }
+  ]
+}

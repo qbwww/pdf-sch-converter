@@ -1,0 +1,47 @@
+# PDF 提取约定与适用范围判定
+
+本文件定义 raw.json 字段、坐标换算与 13 项适用范围判定的机器判据。判定器为 `../scripts/scope_check.py`，报告名为 scope_report.json。报告中只写判定结果与证据，不写任何让人误以为输入合规的修饰语。
+
+## 提取字段
+
+raw.json 顶层含 schema_version、source、extractor、pages、encrypted、text_spans、vector_paths、image_only、file_checks。text_spans 每项含 text、bbox（x0,y0,x1,y1）、size、font、page。vector_paths 每项含 kind（segment / rect / dot / polyline）、points、page、closed、filled。
+
+坐标换算：PDF 原点在左下，原理图坐标原点取左上，换算为 y_sch = page_height - y_pdf。长度单位约定 1 PDF 点 = 1 原理图单位（10 mil），网格为 10 单位。几何判定的 NC 邻近容差为 1.0 单位（即 10 mil）。
+
+extractor 取值为 pymupdf-版本 或 stdlib-simple-pdf-v1。后者是 PyMuPDF 缺失时的内置受控解析，只处理标准字体与简单矢量算符，不声称通用 PDF 覆盖。
+
+## 13 项判定
+
+| ID | 条款 | 数据来源 | 机器判据 | 失败级别 |
+|---|---|---|---|---|
+| A1 | 单页、矢量绘制、含嵌入文本层 | PDF 文件 + raw.json | pages 等于 1，text_spans 非空，vector_paths 非空，image_only 为 false | 硬失败 |
+| A2 | 标准字体，位号与参数可提取 | raw.json | 字体不在转曲或豆腐块黑名单；位号命中位号正则；参数按类别命中分类正则集 | 软降级 |
+| A3 | 未加密未损坏 | PDF 文件 + 提取状态 | 文件头与 EOF 完整，无 /Encrypt，提取状态为 ok | 硬失败 |
+| B1 | 正交布线、端点对齐网格 | geometry.json | 所有导线段水平或垂直，端点落在 10 单位网格的容差内 | 软降级 |
+| B2 | 结点明确、无交叉但不连接 | geometry.json | 交叉点必须有 junction 标记或端点重合 | 软降级 |
+| B3 | 全局网显式网络标签 | geometry.json | 电源、地、信号名出现在 netlabels 且绑定到导线 | 软降级 |
+| B4 | 无层次图、跨页、总线、离图连接符 | raw.json + geometry.json | 关键字与图元类型黑名单命中数为 0 | 软降级 |
+| B5 | 无悬空引脚或显式 NC 约定 | geometry.json | 每引脚连通导线，或 1.0 单位内有显式 NC 文本或标准乘号标记 | 软降级 |
+| C1 | 位号前缀标准 | geometry.json | 全部位号归一大写后命中统一位号正则 | 软降级 |
+| C2 | 标准符号画法、前缀与几何一致、引脚方位可判 | geometry.json + 符号表 | 前缀类别等于几何类别；IC 必须能读出 1 脚圆点或缺口并按符号表规则编号 | 软降级 |
+| C3 | 元件落在最小符号表覆盖内 | symbol-table.json + geometry.json | 每条 class 与 pin_count 组合在表内 | 软降级 |
+| C4 | 不指定料号或封装 | 调用参数 | 未启用 require-supplier-id | 软降级 |
+| D1 | 环境可用 | env.json | CLI 可用，或 Node 与官方校验器都可用；否则进入 ir-only | 环境降级 |
+
+A1 与 A3 任一失败即文件级硬失败，退出码 2，只写 scope_report.json，禁止写 raw.json、geometry.json、design_ir.json 或任何工程目录。其余项失败退出码 0，mode 为 degraded，scope_in 为 false，失败 ID 写入 failed_ids，并生成校对清单条目。
+
+## 规则版本常量
+
+规则版本字符串为 scope-rules-v2。位号正则为 ^(LED|J|P|[RCUDLQ])\d+$，大小写不敏感，输出归一大写。参数分类正则集为：电阻 ^\d+(\.\d+)?[kKmMrR]?$，电容 ^\d+(\.\d+)?[pnuμµ]?[Ff]?$，电感 ^\d+(\.\d+)?[pnuμµm]?[Hh]$。μ 为 U+03BC，µ 为 U+00B5，两个码位都纳入。
+
+正则未命中不是硬失败，写入 needs_review 并软降级；报告 evidence 必须记录规则版本与三个正则原文，便于复现。
+
+## B5 判据细节
+
+每个引脚二选一：存在与引脚端点重合或经 junction 标记的导线；或引脚附近（切比雪夫距离不超过 1.0 单位）有内容为 NC 的文本标记或乘号图元。两种都不满足时该项失败，evidence 写明引脚编号与缺失原因。乘号图元由两条长度小于 3 单位、互相交叉且斜率为正负 1 的线段构成。
+
+## C2 判据细节
+
+前缀映射为 R 电阻、C 电容、L 电感、D 二极管、LED 发光二极管、U 集成电路、Q 三极管、J 与 P 连接器。几何类别由轮廓签名推断：矩形二端为电阻，平行板为电容，线圈片段为电感，三角形加竖线为二极管，二极管加双箭头为发光二极管，多引脚矩形为集成电路，三端带基线条为三极管，插座形为连接器。
+
+前缀类别与几何类别不一致即判冲突，属超出范围，交模型兜底并进校对清单。集成电路还需可识别 1 脚圆点或缺口；符号表每项的 pin_numbering_rule 记录编号方位约定，读不出即判超出范围。
