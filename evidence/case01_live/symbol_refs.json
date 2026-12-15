@@ -1,0 +1,47 @@
+{
+  "api_available": false,
+  "api_call_attempted": false,
+  "degraded": false,
+  "items": [
+    {
+      "chosen_candidate": null,
+      "id": "c1",
+      "library_candidates": [],
+      "needs_review": false,
+      "pin_count": 2,
+      "reason": "",
+      "ref": "R1",
+      "supplier_id": null,
+      "symbol_class": "resistor",
+      "symbol_ref": {
+        "outline_signature": "rect_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_RESISTOR_2PIN",
+        "table_version": "1.0"
+      }
+    },
+    {
+      "chosen_candidate": null,
+      "id": "c2",
+      "library_candidates": [],
+      "needs_review": false,
+      "pin_count": 2,
+      "reason": "",
+      "ref": "C1",
+      "supplier_id": null,
+      "symbol_class": "capacitor",
+      "symbol_ref": {
+        "outline_signature": "parallel_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_CAPACITOR_2PIN",
+        "table_version": "1.0"
+      }
+    }
+  ],
+  "mode": "table",
+  "run_id": "live001",
+  "schema_version": "1.0",
+  "table_version": "1.0"
+}

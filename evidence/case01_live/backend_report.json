@@ -1,0 +1,15 @@
+{
+  "b2_pass": false,
+  "backend": "none",
+  "degradation_kind": "backend",
+  "degraded": true,
+  "editable_project": false,
+  "skipped": [
+    {
+      "backend": "cli-source",
+      "code": 3,
+      "reason": "list indices must be integers or slices, not str"
+    }
+  ],
+  "verifiable": false
+}

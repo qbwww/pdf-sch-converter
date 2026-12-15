@@ -1,0 +1,55 @@
+{
+  "b2_pass": false,
+  "backend": "none",
+  "case": "case01_simple_rc",
+  "decision_mode": "auto-first",
+  "degraded": true,
+  "error": {
+    "exit_code": 3,
+    "step_failed": "scripts/write_backend.py"
+  },
+  "exit_code": 3,
+  "failure_reasons": [
+    "roundtrip_not_pass",
+    "degraded"
+  ],
+  "full_auto_pass": false,
+  "golden": {
+    "designators": {
+      "actual": [
+        "C1",
+        "R1"
+      ],
+      "expected": [
+        "C1",
+        "R1"
+      ],
+      "match": true
+    },
+    "golden_match": true,
+    "nets": {
+      "actual": [
+        "GND",
+        "VCC"
+      ],
+      "expected": [
+        "GND",
+        "VCC"
+      ],
+      "match": true
+    },
+    "symbols": {
+      "accuracy": 1.0,
+      "correct": 2,
+      "total": 2
+    }
+  },
+  "hard_fail": false,
+  "human_actions": [],
+  "llm_invoked": false,
+  "retries": 0,
+  "run_id": "live001",
+  "schema_version": "1.0",
+  "scope_failed_ids": [],
+  "scope_in": true
+}

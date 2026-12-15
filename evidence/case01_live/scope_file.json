@@ -1,0 +1,94 @@
+{
+  "checks": [
+    {
+      "evidence": "{'pages': 1, 'text_operators': 16, 'vector_operators': 38, 'image_only': False}",
+      "id": "A1",
+      "status": "pass"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "A2",
+      "status": "pending"
+    },
+    {
+      "evidence": "header_ok=True, eof_ok=True, encrypted=False",
+      "id": "A3",
+      "status": "pass"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "B1",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "B2",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "B3",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "B4",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "B5",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "C1",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "C2",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "C3",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "C4",
+      "status": "pending"
+    },
+    {
+      "evidence": "file stage only",
+      "id": "D1",
+      "status": "pending"
+    }
+  ],
+  "env": {
+    "cli": false,
+    "node": false
+  },
+  "evidence": {
+    "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",
+    "grid_units": 10,
+    "nc_tolerance_units": 1.0,
+    "pin_numbering_requirement": "pin1_dot_or_notch_readable",
+    "rule_version": "scope-rules-v2",
+    "scope_version": "v0.2-13",
+    "term": "scope",
+    "value_patterns": {
+      "capacitor": "^\\d+(\\.\\d+)?[pnuμµ]?[Ff]?$",
+      "inductor": "^\\d+(\\.\\d+)?[pnuμµm]?[Hh]$",
+      "resistor": "^\\d+(\\.\\d+)?[kKmMrR]?$"
+    }
+  },
+  "failed_ids": [],
+  "hard_fail": false,
+  "mode": "file_ok",
+  "schema_version": "1.0",
+  "scope_in": false,
+  "scope_version": "v0.2-13",
+  "stage": "file"
+}

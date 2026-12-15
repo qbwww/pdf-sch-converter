@@ -1,0 +1,62 @@
+[
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case01_simple_rc/schematic.pdf --stage file --out .\\evidence\\case01_live\\scope_file.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"hard_fail\":false,\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\scope_file.json\",\"stage\":\"file\"}"
+  },
+  {
+    "command": "python scripts/probe_env.py --out .\\evidence\\case01_live\\env.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"cli\":true,\"node\":true,\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\env.json\",\"validator\":false}"
+  },
+  {
+    "command": "python scripts/pdf_extract.py --pdf fixtures/case01_simple_rc/schematic.pdf --out .\\evidence\\case01_live\\raw.json --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\raw.json\",\"spans\":8,\"vectors\":13}"
+  },
+  {
+    "command": "python scripts/geometry_normalize.py --raw .\\evidence\\case01_live\\raw.json --out .\\evidence\\case01_live\\geometry.json --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"components\":2,\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\geometry.json\",\"wires\":6}"
+  },
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case01_simple_rc/schematic.pdf --raw .\\evidence\\case01_live\\raw.json --geometry .\\evidence\\case01_live\\geometry.json --env .\\evidence\\case01_live\\env.json --stage all --out .\\evidence\\case01_live\\scope_report.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"failed_ids\":[],\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\scope_report.json\",\"scope_in\":true}"
+  },
+  {
+    "command": "python scripts/symbol_resolve.py --geometry .\\evidence\\case01_live\\geometry.json --scope .\\evidence\\case01_live\\scope_report.json --out .\\evidence\\case01_live\\symbol_refs.json --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"degraded\":false,\"items\":2,\"mode\":\"table\",\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\symbol_refs.json\"}"
+  },
+  {
+    "command": "python scripts/net_build.py --geometry .\\evidence\\case01_live\\geometry.json --scope .\\evidence\\case01_live\\scope_report.json --out .\\evidence\\case01_live\\netlist_candidate.json --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"needs_review\":false,\"nets\":2,\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\netlist_candidate.json\"}"
+  },
+  {
+    "command": "python scripts/llm_io.py --geometry .\\evidence\\case01_live\\geometry.json --scope .\\evidence\\case01_live\\scope_report.json --out .\\evidence\\case01_live\\llm_decisions.json --evidence-dir .\\evidence\\case01_live\\evidence\\llm --decision-mode auto-first --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"candidate_only\":false,\"decision_mode\":\"auto-first\",\"llm_invoked\":false,\"llm_status\":\"not_called\",\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":true}"
+  },
+  {
+    "command": "python scripts/ir_build.py --geometry .\\evidence\\case01_live\\geometry.json --scope .\\evidence\\case01_live\\scope_report.json --symbols .\\evidence\\case01_live\\symbol_refs.json --llm .\\evidence\\case01_live\\llm_decisions.json --netlist .\\evidence\\case01_live\\netlist_candidate.json --out .\\evidence\\case01_live\\design_ir.json --run-id live001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"all_auto\":true,\"components\":2,\"ok\":true,\"out\":\".\\\\evidence\\\\case01_live\\\\design_ir.json\"}"
+  },
+  {
+    "command": "python scripts/write_backend.py --ir .\\evidence\\case01_live\\design_ir.json --env .\\evidence\\case01_live\\env.json --backend cli-source --out .\\evidence\\case01_live --run-id live001",
+    "exit_code": 3,
+    "stderr": "",
+    "stdout": "{\"error\":\"no backend available: [{'backend': 'cli-source', 'code': 3, 'reason': 'list indices must be integers or slices, not str'}]\",\"ok\":false}"
+  }
+]

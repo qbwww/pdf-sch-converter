@@ -1,0 +1,300 @@
+{
+  "all_auto": true,
+  "components": [
+    {
+      "auto_accept_gate": true,
+      "chosen_candidate": null,
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "auto",
+      "designator": "R1",
+      "id": "c1",
+      "library_candidates": [],
+      "needs_review": false,
+      "outline_signature": "rect_2pin",
+      "pin_count": 2,
+      "pins": [
+        {
+          "number": "1",
+          "position": {
+            "x": 260.0,
+            "y": 200.0
+          }
+        },
+        {
+          "number": "2",
+          "position": {
+            "x": 360.0,
+            "y": 200.0
+          }
+        }
+      ],
+      "position": {
+        "x": 300.24,
+        "y": 162.0
+      },
+      "rotation": 0,
+      "rule_id": "A2+C2",
+      "supplier_id": null,
+      "symbol_class": "resistor",
+      "symbol_ref": {
+        "outline_signature": "rect_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_RESISTOR_2PIN",
+        "table_version": "1.0"
+      },
+      "value": "10k"
+    },
+    {
+      "auto_accept_gate": true,
+      "chosen_candidate": null,
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "auto",
+      "designator": "C1",
+      "id": "c2",
+      "library_candidates": [],
+      "needs_review": false,
+      "outline_signature": "parallel_2pin",
+      "pin_count": 2,
+      "pins": [
+        {
+          "number": "1",
+          "position": {
+            "x": 260.0,
+            "y": 300.0
+          }
+        },
+        {
+          "number": "2",
+          "position": {
+            "x": 360.0,
+            "y": 300.0
+          }
+        }
+      ],
+      "position": {
+        "x": 300.24,
+        "y": 262.0
+      },
+      "rotation": 0,
+      "rule_id": "A2+C2",
+      "supplier_id": null,
+      "symbol_class": "capacitor",
+      "symbol_ref": {
+        "outline_signature": "parallel_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_CAPACITOR_2PIN",
+        "table_version": "1.0"
+      },
+      "value": "100n"
+    }
+  ],
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        176.0
+      ],
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        176.0
+      ],
+      "wire": "w2"
+    },
+    {
+      "id": "n3",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        276.0
+      ],
+      "wire": "w3"
+    },
+    {
+      "id": "n4",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        276.0
+      ],
+      "wire": "w4"
+    }
+  ],
+  "nets": [
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "1"
+        },
+        {
+          "component_id": "c2",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "2"
+        },
+        {
+          "component_id": "c2",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    }
+  ],
+  "provenance": {
+    "backend": "",
+    "degradation_kind": "none",
+    "degraded": false,
+    "full_auto_pass": false,
+    "human_actions": [],
+    "llm_invoked": false,
+    "llm_status": "not_called",
+    "model_runs": [],
+    "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+    "retries": 0,
+    "rule_version": "scope-rules-v2"
+  },
+  "review_items": [],
+  "run_id": "live001",
+  "schema_version": "1.1",
+  "scope_result": {
+    "checks_ref": "scope_report.json",
+    "failed_ids": [],
+    "mode": "full_auto",
+    "scope_in": true,
+    "scope_version": "v0.2-13"
+  },
+  "source": {
+    "extractor": "see raw.json",
+    "file": "schematic.pdf",
+    "pages": 1
+  },
+  "units": {
+    "kind": "sch",
+    "per_unit": "10mil",
+    "scale": 1.0
+  },
+  "wires": [
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w1",
+      "net": "VCC",
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          260.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w2",
+      "net": "GND",
+      "points": [
+        [
+          360.0,
+          200.0
+        ],
+        [
+          460.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w3",
+      "net": "VCC",
+      "points": [
+        [
+          150.0,
+          300.0
+        ],
+        [
+          260.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w4",
+      "net": "GND",
+      "points": [
+        [
+          360.0,
+          300.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w5",
+      "net": "VCC",
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          150.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w6",
+      "net": "GND",
+      "points": [
+        [
+          460.0,
+          200.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    }
+  ]
+}

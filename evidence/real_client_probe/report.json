@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-15",
+  "client": {
+    "installed_version": "4.1.128",
+    "expected_min": "4.1.118",
+    "exe": "C:/Program Files/lceda-pro/lceda-pro.exe",
+    "in_path": false,
+    "mode": "HALF_OFFLINE"
+  },
+  "detection_fix": {
+    "problem": "probe_env.py searched only PATH and parsed version from --version (unsupported: UNKNOWN_FLAG), so cli=false and client_version empty -> cli-source preflight falsely failed",
+    "fix": "shared discover_cli() with install-dir fallback; version parsed from --help banner",
+    "verified": {
+      "cli": true,
+      "client_version": "4.1.128",
+      "cli_executable": "C:/Program Files/lceda-pro/lceda-pro.exe"
+    }
+  },
+  "proven_working": [
+    "lceda-pro --help exposes open/invoke/doc/format validate/session/mode",
+    "headless session open -> sessionId; invoke --session --code-file -> JSON envelope with top-level ok",
+    "dmt_Project.createProject + openProject + dmt_Board.createBoard -> real Schematic1/P1 pages on disk",
+    "dmt_Schematic.getAllSchematicsInfo returns real schematic/page structure",
+    "sch_Netlist.getNetlist and sch_SourcePrimitive* APIs exist with runtime doc signatures",
+    "format validate command available for eprj3 source"
+  ],
+  "blocked_for_full_auto_B2_B8": [
+    "backend scripts target invented APIs (eda.sch_PrimitiveComponent.create etc.) not present in 4.1.128",
+    "eprj3-direct writes a made-up .esch2 record format, not the real eprj3 source format",
+    "lib_Device.search returns devices with empty symbol.libraryUuid; lib_Symbol.search returns []; getPersonalLibraryUuid returns null in HALF_OFFLINE -> component placement cannot resolve a real symbol automatically",
+    "sch_Netlist.getNetlist returned empty string on the probe project"
+  ],
+  "pipeline_status_case01": {
+    "scope_in": true,
+    "golden_match": true,
+    "designators": [
+      "C1",
+      "R1"
+    ],
+    "nets": [
+      "GND",
+      "VCC"
+    ],
+    "symbol_accuracy": 1.0,
+    "llm_invoked": false,
+    "write_backend": "failed (list-index bug on first pass; real cause = invented APIs)",
+    "full_auto_pass": false
+  },
+  "honesty": "No fake project or fabricated netlist was produced; B2/B8 remain NOT PASS and are documented as blocked, not disguised."
+}

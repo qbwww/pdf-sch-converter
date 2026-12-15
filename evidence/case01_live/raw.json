@@ -1,0 +1,347 @@
+{
+  "encrypted": false,
+  "extractor": "stdlib-simple-pdf-v1",
+  "file_checks": {
+    "corrupt": false,
+    "encrypted": false,
+    "eof_ok": true,
+    "exists": true,
+    "file": "schematic.pdf",
+    "header_ok": true,
+    "image_only": false,
+    "image_operators": 0,
+    "media_box": [
+      0.0,
+      0.0,
+      600.0,
+      400.0
+    ],
+    "pages": 1,
+    "text_operators": 16,
+    "vector_operators": 38
+  },
+  "image_only": false,
+  "pages": 1,
+  "run_id": "live001",
+  "schema_version": "1.0",
+  "source": {
+    "file": "schematic.pdf",
+    "pages": 1
+  },
+  "text_spans": [
+    {
+      "bbox": [
+        294.0,
+        156.0,
+        306.48,
+        168.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "R1"
+    },
+    {
+      "bbox": [
+        294.0,
+        226.0,
+        312.72,
+        238.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "10k"
+    },
+    {
+      "bbox": [
+        146.0,
+        170.0,
+        164.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        464.0,
+        170.0,
+        482.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    },
+    {
+      "bbox": [
+        294.0,
+        256.0,
+        306.48,
+        268.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "C1"
+    },
+    {
+      "bbox": [
+        294.0,
+        326.0,
+        318.96,
+        338.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "100n"
+    },
+    {
+      "bbox": [
+        146.0,
+        270.0,
+        164.72,
+        282.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        464.0,
+        270.0,
+        482.72,
+        282.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    }
+  ],
+  "vector_paths": [
+    {
+      "closed": true,
+      "filled": false,
+      "kind": "rect",
+      "page": 1,
+      "points": [
+        [
+          280.0,
+          220.0
+        ],
+        [
+          340.0,
+          220.0
+        ],
+        [
+          340.0,
+          180.0
+        ],
+        [
+          280.0,
+          180.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          200.0
+        ],
+        [
+          280.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          340.0,
+          200.0
+        ],
+        [
+          360.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          260.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          360.0,
+          200.0
+        ],
+        [
+          460.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          280.0,
+          275.0
+        ],
+        [
+          280.0,
+          325.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          340.0,
+          275.0
+        ],
+        [
+          340.0,
+          325.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          300.0
+        ],
+        [
+          280.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          340.0,
+          300.0
+        ],
+        [
+          360.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          150.0,
+          300.0
+        ],
+        [
+          260.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          360.0,
+          300.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          150.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          460.0,
+          200.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "checks": [
+    {
+      "evidence": "{'pages': 1, 'text_operators': 16, 'vector_operators': 38, 'image_only': False}",
+      "id": "A1",
+      "status": "pass"
+    },
+    {
+      "evidence": "fonts=['Helvetica'], bad_designators=[], bad_values=[]",
+      "id": "A2",
+      "status": "pass"
+    },
+    {
+      "evidence": "header_ok=True, eof_ok=True, encrypted=False",
+      "id": "A3",
+      "status": "pass"
+    },
+    {
+      "evidence": "non_orthogonal=[], off_grid=[]",
+      "id": "B1",
+      "status": "pass"
+    },
+    {
+      "evidence": "unresolved_crossings=[]",
+      "id": "B2",
+      "status": "pass"
+    },
+    {
+      "evidence": "netlabels=['VCC', 'GND', 'VCC', 'GND'], unbound=[]",
+      "id": "B3",
+      "status": "pass"
+    },
+    {
+      "evidence": "keyword_hits=[]",
+      "id": "B4",
+      "status": "pass"
+    },
+    {
+      "evidence": "dangling=[], tolerance_units=1.0, nc_markers=[]",
+      "id": "B5",
+      "status": "pass"
+    },
+    {
+      "evidence": "bad_prefixes=[]",
+      "id": "C1",
+      "status": "pass"
+    },
+    {
+      "evidence": "conflicts=[], unreadable_pin_numbering=[]",
+      "id": "C2",
+      "status": "pass"
+    },
+    {
+      "evidence": "uncovered=[]",
+      "id": "C3",
+      "status": "pass"
+    },
+    {
+      "evidence": "require_supplier_id=False",
+      "id": "C4",
+      "status": "pass"
+    },
+    {
+      "evidence": "cli=True, node=True, validator=False",
+      "id": "D1",
+      "status": "pass"
+    }
+  ],
+  "env": {
+    "cli": true,
+    "client_version": "4.1.128",
+    "node": true
+  },
+  "evidence": {
+    "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",
+    "grid_units": 10,
+    "nc_tolerance_units": 1.0,
+    "pin_numbering_requirement": "pin1_dot_or_notch_readable",
+    "rule_version": "scope-rules-v2",
+    "scope_version": "v0.2-13",
+    "term": "scope",
+    "value_patterns": {
+      "capacitor": "^\\d+(\\.\\d+)?[pnuμµ]?[Ff]?$",
+      "inductor": "^\\d+(\\.\\d+)?[pnuμµm]?[Hh]$",
+      "resistor": "^\\d+(\\.\\d+)?[kKmMrR]?$"
+    }
+  },
+  "failed_ids": [],
+  "file_facts": {
+    "corrupt": false,
+    "encrypted": false,
+    "pages": 1
+  },
+  "hard_fail": false,
+  "mode": "full_auto",
+  "schema_version": "1.0",
+  "scope_in": true,
+  "scope_version": "v0.2-13",
+  "stage": "all"
+}
