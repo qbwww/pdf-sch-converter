@@ -1,0 +1,48 @@
+{
+  "ambiguous_refs": [
+    "R1"
+  ],
+  "candidate_only": true,
+  "counted_in_full_auto": true,
+  "decision_mode": "auto-first",
+  "decisions": [
+    {
+      "component_id": "c1",
+      "confidence": 0.0,
+      "confidence_source": "none",
+      "decision": "candidate_only",
+      "designator": "R1",
+      "model_adjudicated": false,
+      "needs_review": true,
+      "outline_class": "diode",
+      "outline_signature": "triangle_bar_2pin",
+      "pin_count": 2,
+      "reason": "model_unavailable_or_invalid_response",
+      "ref": "R1",
+      "rule_class": "resistor",
+      "rule_id": "C2_CONFLICT",
+      "symbol_class": "resistor",
+      "value": "10k"
+    }
+  ],
+  "llm_invoked": false,
+  "llm_status": "no_credentials",
+  "model_calls": [
+    {
+      "credential_present": false,
+      "evidence_file": "out/selftest_fixtures/case02b_prefix_conflict/evidence/llm/run001_gpt-4o-mini_raw.json",
+      "model": "",
+      "model_response_present": false,
+      "model_version": "",
+      "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+      "status": "no_credentials"
+    }
+  ],
+  "production_ir_written": false,
+  "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+  "retries": 0,
+  "rule_resolved": false,
+  "rule_version": "scope-rules-v2",
+  "run_id": "run001",
+  "schema_version": "1.0"
+}

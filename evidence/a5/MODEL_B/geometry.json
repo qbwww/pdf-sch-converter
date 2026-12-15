@@ -1,0 +1,405 @@
+{
+  "components": [
+    {
+      "body_box": [
+        280.0,
+        180.0,
+        340.0,
+        220.0
+      ],
+      "designator": "R1",
+      "id": "c1",
+      "outline_signature": "rect_2pin",
+      "pin1_dot": false,
+      "pin_count": 2,
+      "pins": [
+        {
+          "number": "1",
+          "position": [
+            260.0,
+            200.0
+          ]
+        },
+        {
+          "number": "2",
+          "position": [
+            360.0,
+            200.0
+          ]
+        }
+      ],
+      "position": [
+        300.24,
+        162.0
+      ],
+      "text_bbox": [
+        294.0,
+        156.0,
+        306.48,
+        168.0
+      ],
+      "value": "10k"
+    },
+    {
+      "body_box": [
+        280.0,
+        275.0,
+        340.0,
+        325.0
+      ],
+      "designator": "C1",
+      "id": "c2",
+      "outline_signature": "parallel_2pin",
+      "pin1_dot": false,
+      "pin_count": 2,
+      "pins": [
+        {
+          "number": "1",
+          "position": [
+            260.0,
+            300.0
+          ]
+        },
+        {
+          "number": "2",
+          "position": [
+            360.0,
+            300.0
+          ]
+        }
+      ],
+      "position": [
+        300.24,
+        262.0
+      ],
+      "text_bbox": [
+        294.0,
+        256.0,
+        306.48,
+        268.0
+      ],
+      "value": "100n"
+    }
+  ],
+  "junction_markers": [],
+  "nc_markers": [],
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        176.0
+      ],
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        176.0
+      ],
+      "wire": "w2"
+    },
+    {
+      "id": "n3",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        276.0
+      ],
+      "wire": "w3"
+    },
+    {
+      "id": "n4",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        276.0
+      ],
+      "wire": "w4"
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "id": "w1",
+      "length": 110.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          260.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "length": 100.0,
+      "points": [
+        [
+          360.0,
+          200.0
+        ],
+        [
+          460.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w3",
+      "length": 110.0,
+      "points": [
+        [
+          150.0,
+          300.0
+        ],
+        [
+          260.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w4",
+      "length": 100.0,
+      "points": [
+        [
+          360.0,
+          300.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w5",
+      "length": 100.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          150.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w6",
+      "length": 100.0,
+      "points": [
+        [
+          460.0,
+          200.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    }
+  ],
+  "text_spans": [
+    {
+      "bbox": [
+        294.0,
+        156.0,
+        306.48,
+        168.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "R1"
+    },
+    {
+      "bbox": [
+        294.0,
+        226.0,
+        312.72,
+        238.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "10k"
+    },
+    {
+      "bbox": [
+        146.0,
+        170.0,
+        164.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        464.0,
+        170.0,
+        482.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    },
+    {
+      "bbox": [
+        294.0,
+        256.0,
+        306.48,
+        268.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "C1"
+    },
+    {
+      "bbox": [
+        294.0,
+        326.0,
+        318.96,
+        338.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "100n"
+    },
+    {
+      "bbox": [
+        146.0,
+        270.0,
+        164.72,
+        282.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        464.0,
+        270.0,
+        482.72,
+        282.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    }
+  ],
+  "units": {
+    "grid": 10,
+    "kind": "sch",
+    "per_unit": "10mil"
+  },
+  "wires": [
+    {
+      "id": "w1",
+      "length": 110.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          260.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "length": 100.0,
+      "points": [
+        [
+          360.0,
+          200.0
+        ],
+        [
+          460.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w3",
+      "length": 110.0,
+      "points": [
+        [
+          150.0,
+          300.0
+        ],
+        [
+          260.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w4",
+      "length": 100.0,
+      "points": [
+        [
+          360.0,
+          300.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w5",
+      "length": 100.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          150.0,
+          300.0
+        ]
+      ]
+    },
+    {
+      "id": "w6",
+      "length": 100.0,
+      "points": [
+        [
+          460.0,
+          200.0
+        ],
+        [
+          460.0,
+          300.0
+        ]
+      ]
+    }
+  ]
+}

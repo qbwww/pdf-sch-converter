@@ -1,0 +1,23 @@
+{
+  "b2_pass": false,
+  "backend": "standard-json",
+  "degradation_kind": "backend",
+  "degraded": true,
+  "editable_project": false,
+  "file": "out/selftest_fixtures/case02_led_series/run001_standard/run001.sch.json",
+  "project_dir": "out/selftest_fixtures/case02_led_series/run001_standard",
+  "requested_backend": "auto",
+  "skipped": [
+    {
+      "backend": "cli-source",
+      "code": 3,
+      "reason": "cli executable not available"
+    },
+    {
+      "backend": "eprj3-direct",
+      "code": 3,
+      "reason": "node or official validator not available"
+    }
+  ],
+  "verifiable": true
+}

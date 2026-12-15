@@ -1,0 +1,15 @@
+{
+  "case": "case01_simple_rc",
+  "counted_in_full_auto": false,
+  "decision_mode": "force-llm",
+  "error": {},
+  "full_auto_pass": false,
+  "production_ir_written": false,
+  "requested_models": [
+    "MODEL_A",
+    "MODEL_B"
+  ],
+  "response_model_names": [],
+  "run_id": "run001",
+  "schema_version": "1.0"
+}

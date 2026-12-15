@@ -1,0 +1,52 @@
+{
+  "ambiguous_refs": [],
+  "candidate_only": false,
+  "counted_in_full_auto": true,
+  "decision_mode": "auto-first",
+  "decisions": [
+    {
+      "component_id": "c1",
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "auto",
+      "designator": "R1",
+      "model_adjudicated": false,
+      "needs_review": false,
+      "outline_class": "resistor",
+      "outline_signature": "rect_2pin",
+      "pin_count": 2,
+      "ref": "R1",
+      "rule_class": "resistor",
+      "rule_id": "A2+C2",
+      "symbol_class": "resistor",
+      "value": "10k"
+    },
+    {
+      "component_id": "c2",
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "auto",
+      "designator": "C1",
+      "model_adjudicated": false,
+      "needs_review": false,
+      "outline_class": "capacitor",
+      "outline_signature": "parallel_2pin",
+      "pin_count": 2,
+      "ref": "C1",
+      "rule_class": "capacitor",
+      "rule_id": "A2+C2",
+      "symbol_class": "capacitor",
+      "value": "100n"
+    }
+  ],
+  "llm_invoked": false,
+  "llm_status": "not_called",
+  "model_calls": [],
+  "production_ir_written": false,
+  "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+  "retries": 0,
+  "rule_resolved": true,
+  "rule_version": "scope-rules-v2",
+  "run_id": "run001",
+  "schema_version": "1.0"
+}

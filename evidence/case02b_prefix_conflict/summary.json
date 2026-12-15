@@ -1,0 +1,55 @@
+{
+  "b2_pass": false,
+  "backend": "standard-json",
+  "case": "case02b_prefix_conflict",
+  "decision_mode": "auto-first",
+  "degraded": true,
+  "error": {},
+  "exit_code": 0,
+  "failure_reasons": [
+    "scope_not_in",
+    "review_not_empty",
+    "golden_mismatch",
+    "degraded"
+  ],
+  "full_auto_pass": false,
+  "golden": {
+    "designators": {
+      "actual": [
+        "R1"
+      ],
+      "expected": [
+        "R1"
+      ],
+      "match": true
+    },
+    "golden_match": false,
+    "nets": {
+      "actual": [
+        "GND",
+        "VCC"
+      ],
+      "expected": [
+        "GND",
+        "VCC"
+      ],
+      "match": true
+    },
+    "symbols": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1
+    }
+  },
+  "hard_fail": false,
+  "human_actions": [],
+  "llm_invoked": false,
+  "retries": 0,
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "scope_failed_ids": [
+    "C2",
+    "D1"
+  ],
+  "scope_in": false
+}

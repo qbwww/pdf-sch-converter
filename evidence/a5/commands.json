@@ -1,0 +1,62 @@
+[
+  {
+    "command": "python scripts/probe_env.py --out .\\evidence\\a5\\MODEL_A\\env.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"cli\":false,\"node\":true,\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_A\\\\env.json\",\"validator\":false}"
+  },
+  {
+    "command": "python scripts/pdf_extract.py --pdf fixtures/case01_simple_rc/schematic.pdf --out .\\evidence\\a5\\MODEL_A\\raw.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_A\\\\raw.json\",\"spans\":8,\"vectors\":13}"
+  },
+  {
+    "command": "python scripts/geometry_normalize.py --raw .\\evidence\\a5\\MODEL_A\\raw.json --out .\\evidence\\a5\\MODEL_A\\geometry.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"components\":2,\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_A\\\\geometry.json\",\"wires\":6}"
+  },
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case01_simple_rc/schematic.pdf --raw .\\evidence\\a5\\MODEL_A\\raw.json --geometry .\\evidence\\a5\\MODEL_A\\geometry.json --env .\\evidence\\a5\\MODEL_A\\env.json --stage all --out .\\evidence\\a5\\MODEL_A\\scope_report.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"failed_ids\":[\"D1\"],\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_A\\\\scope_report.json\",\"scope_in\":false}"
+  },
+  {
+    "command": "python scripts/llm_io.py --geometry .\\evidence\\a5\\MODEL_A\\geometry.json --scope .\\evidence\\a5\\MODEL_A\\scope_report.json --out .\\evidence\\a5\\MODEL_A\\llm_decisions.json --evidence-dir .\\evidence\\a5\\MODEL_A --decision-mode force-llm --run-id run001 --model MODEL_A",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"candidate_only\":true,\"decision_mode\":\"force-llm\",\"llm_invoked\":false,\"llm_status\":\"no_credentials\",\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_A\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":true}"
+  },
+  {
+    "command": "python scripts/probe_env.py --out .\\evidence\\a5\\MODEL_B\\env.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"cli\":false,\"node\":true,\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_B\\\\env.json\",\"validator\":false}"
+  },
+  {
+    "command": "python scripts/pdf_extract.py --pdf fixtures/case01_simple_rc/schematic.pdf --out .\\evidence\\a5\\MODEL_B\\raw.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_B\\\\raw.json\",\"spans\":8,\"vectors\":13}"
+  },
+  {
+    "command": "python scripts/geometry_normalize.py --raw .\\evidence\\a5\\MODEL_B\\raw.json --out .\\evidence\\a5\\MODEL_B\\geometry.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"components\":2,\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_B\\\\geometry.json\",\"wires\":6}"
+  },
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case01_simple_rc/schematic.pdf --raw .\\evidence\\a5\\MODEL_B\\raw.json --geometry .\\evidence\\a5\\MODEL_B\\geometry.json --env .\\evidence\\a5\\MODEL_B\\env.json --stage all --out .\\evidence\\a5\\MODEL_B\\scope_report.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"failed_ids\":[\"D1\"],\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_B\\\\scope_report.json\",\"scope_in\":false}"
+  },
+  {
+    "command": "python scripts/llm_io.py --geometry .\\evidence\\a5\\MODEL_B\\geometry.json --scope .\\evidence\\a5\\MODEL_B\\scope_report.json --out .\\evidence\\a5\\MODEL_B\\llm_decisions.json --evidence-dir .\\evidence\\a5\\MODEL_B --decision-mode force-llm --run-id run001 --model MODEL_B",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"candidate_only\":true,\"decision_mode\":\"force-llm\",\"llm_invoked\":false,\"llm_status\":\"no_credentials\",\"ok\":true,\"out\":\".\\\\evidence\\\\a5\\\\MODEL_B\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":true}"
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "b2_pass": false,
+  "backend": "standard-json",
+  "diffs": [],
+  "expected_designators": [
+    "C1",
+    "C2",
+    "U1"
+  ],
+  "expected_nets": [
+    "GND",
+    "GND",
+    "GND",
+    "OUT1",
+    "OUT2",
+    "OUT3",
+    "OUT4",
+    "VCC",
+    "VCC",
+    "VCC"
+  ],
+  "pass": true,
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "verifiable": true
+}

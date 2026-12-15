@@ -1,0 +1,37 @@
+{
+  "definition": "无需人工、无需模型兜底、无需重试即达到人工标注的比例",
+  "full_auto_success_rate": "0/3",
+  "per_case": {
+    "case01_simple_rc": {
+      "degraded": true,
+      "evidence_path": "evidence/case01_simple_rc",
+      "full_auto_pass": false,
+      "human_actions": [],
+      "llm_invoked": false,
+      "retries": 0
+    },
+    "case02_led_series": {
+      "degraded": true,
+      "evidence_path": "evidence/case02_led_series",
+      "full_auto_pass": false,
+      "human_actions": [],
+      "llm_invoked": false,
+      "retries": 0
+    },
+    "case03_ic_decouple": {
+      "degraded": true,
+      "evidence_path": "evidence/case03_ic_decouple",
+      "full_auto_pass": false,
+      "human_actions": [],
+      "llm_invoked": false,
+      "retries": 0
+    }
+  },
+  "schema_version": "1.0",
+  "symbol_accuracy": {
+    "accuracy": 1.0,
+    "correct": 8,
+    "denominator_note": "case01-case03 cumulative components; n≈8-10 means >=95% requires all correct",
+    "total": 8
+  }
+}

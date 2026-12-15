@@ -1,0 +1,33 @@
+{
+  "credential_present": false,
+  "items": [
+    {
+      "agreement": "unavailable",
+      "credential_present": false,
+      "llm_status": "no_credentials",
+      "model_adjudicated": false,
+      "model_class": null,
+      "model_response_present": false,
+      "ref": "R1",
+      "rule_class": "resistor"
+    },
+    {
+      "agreement": "unavailable",
+      "credential_present": false,
+      "llm_status": "no_credentials",
+      "model_adjudicated": false,
+      "model_class": null,
+      "model_response_present": false,
+      "ref": "C1",
+      "rule_class": "capacitor"
+    }
+  ],
+  "llm_invoked": false,
+  "llm_status": "no_credentials",
+  "model_name": "",
+  "model_response_present": false,
+  "model_version": "",
+  "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+  "run_id": "run001",
+  "schema_version": "1.0"
+}

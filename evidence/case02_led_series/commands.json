@@ -1,0 +1,74 @@
+[
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case02_led_series/schematic.pdf --stage file --out .\\out\\selftest_fixtures\\case02_led_series\\scope_file.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"hard_fail\":false,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\scope_file.json\",\"stage\":\"file\"}"
+  },
+  {
+    "command": "python scripts/probe_env.py --out .\\out\\selftest_fixtures\\case02_led_series\\env.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"cli\":false,\"node\":true,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\env.json\",\"validator\":false}"
+  },
+  {
+    "command": "python scripts/pdf_extract.py --pdf fixtures/case02_led_series/schematic.pdf --out .\\out\\selftest_fixtures\\case02_led_series\\raw.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\raw.json\",\"spans\":9,\"vectors\":21}"
+  },
+  {
+    "command": "python scripts/geometry_normalize.py --raw .\\out\\selftest_fixtures\\case02_led_series\\raw.json --out .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"components\":3,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\geometry.json\",\"wires\":5}"
+  },
+  {
+    "command": "python scripts/scope_check.py --pdf fixtures/case02_led_series/schematic.pdf --raw .\\out\\selftest_fixtures\\case02_led_series\\raw.json --geometry .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --env .\\out\\selftest_fixtures\\case02_led_series\\env.json --stage all --out .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"failed_ids\":[\"D1\"],\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\scope_report.json\",\"scope_in\":false}"
+  },
+  {
+    "command": "python scripts/symbol_resolve.py --geometry .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --scope .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json --out .\\out\\selftest_fixtures\\case02_led_series\\symbol_refs.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"degraded\":false,\"items\":3,\"mode\":\"table\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\symbol_refs.json\"}"
+  },
+  {
+    "command": "python scripts/net_build.py --geometry .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --scope .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json --out .\\out\\selftest_fixtures\\case02_led_series\\netlist_candidate.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"needs_review\":false,\"nets\":5,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\netlist_candidate.json\"}"
+  },
+  {
+    "command": "python scripts/llm_io.py --geometry .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --scope .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json --out .\\out\\selftest_fixtures\\case02_led_series\\llm_decisions.json --evidence-dir .\\out\\selftest_fixtures\\case02_led_series\\evidence\\llm --decision-mode auto-first --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"candidate_only\":false,\"decision_mode\":\"auto-first\",\"llm_invoked\":false,\"llm_status\":\"not_called\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":true}"
+  },
+  {
+    "command": "python scripts/ir_build.py --geometry .\\out\\selftest_fixtures\\case02_led_series\\geometry.json --scope .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json --symbols .\\out\\selftest_fixtures\\case02_led_series\\symbol_refs.json --llm .\\out\\selftest_fixtures\\case02_led_series\\llm_decisions.json --netlist .\\out\\selftest_fixtures\\case02_led_series\\netlist_candidate.json --out .\\out\\selftest_fixtures\\case02_led_series\\design_ir.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"all_auto\":false,\"components\":3,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\design_ir.json\"}"
+  },
+  {
+    "command": "python scripts/write_backend.py --ir .\\out\\selftest_fixtures\\case02_led_series\\design_ir.json --env .\\out\\selftest_fixtures\\case02_led_series\\env.json --backend auto --out .\\out\\selftest_fixtures\\case02_led_series --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"b2_pass\":false,\"backend\":\"standard-json\",\"degraded\":true,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\backend_report.json\",\"skipped\":2}"
+  },
+  {
+    "command": "python scripts/verify_roundtrip.py --ir .\\out\\selftest_fixtures\\case02_led_series\\design_ir.json --backend-report .\\out\\selftest_fixtures\\case02_led_series\\backend_report.json --out .\\out\\selftest_fixtures\\case02_led_series\\verify_report.json --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"diffs\":0,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\verify_report.json\",\"pass\":true,\"verifiable\":true}"
+  },
+  {
+    "command": "python scripts/review_sheet.py --ir .\\out\\selftest_fixtures\\case02_led_series\\design_ir.json --verify .\\out\\selftest_fixtures\\case02_led_series\\verify_report.json --backend-report .\\out\\selftest_fixtures\\case02_led_series\\backend_report.json --scope .\\out\\selftest_fixtures\\case02_led_series\\scope_report.json --out .\\out\\selftest_fixtures\\case02_led_series\\review --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"empty_reason\":\"\",\"items\":3,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02_led_series\\\\review\"}"
+  }
+]

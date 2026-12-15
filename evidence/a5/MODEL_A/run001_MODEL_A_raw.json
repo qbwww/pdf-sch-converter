@@ -1,0 +1,13 @@
+{
+  "attempts": [],
+  "base_url": "https://api.openai.com/v1",
+  "credential_present": false,
+  "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+  "requested_model": "MODEL_A",
+  "response_model": "",
+  "response_text": "",
+  "response_version": "",
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "status": "no_credentials"
+}
