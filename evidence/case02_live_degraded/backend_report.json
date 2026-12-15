@@ -1,0 +1,23 @@
+{
+  "b2_pass": null,
+  "b2_pass_authority": "verify_report.json",
+  "backend": "none",
+  "degradation_kind": "backend",
+  "degraded": true,
+  "editable_project": false,
+  "relative_to": "out_dir",
+  "requested_backend": "cli-source",
+  "schema_version": "1.1",
+  "skipped": [
+    {
+      "backend": "cli-source",
+      "code": 3,
+      "detail": "binding unresolved: R1: library_binding_missing; LED1: library_binding_missing",
+      "kind": "binding_unresolved",
+      "phase": "preflight",
+      "reason": "binding unresolved: R1: library_binding_missing; LED1: library_binding_missing"
+    }
+  ],
+  "verifiable": false,
+  "write_ok": false
+}

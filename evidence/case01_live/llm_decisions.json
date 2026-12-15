@@ -47,6 +47,6 @@
   "retries": 0,
   "rule_resolved": true,
   "rule_version": "scope-rules-v2",
-  "run_id": "live001",
+  "run_id": "run001",
   "schema_version": "1.0"
 }

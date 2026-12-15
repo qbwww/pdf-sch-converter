@@ -1,0 +1,139 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+R1
+FOOTPRINT
+R0603
+PARTTYPE
+HoAR0603-1/10W-10KR-0.1%-TCR25
+DESCRIPTION
+电阻类型:陶瓷电阻;阻值:10kΩ;精度:±0.1%;功率:100mW;温度系数:±25ppm/℃;
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+HoAR0603-1/10W-10KR-0.1%-TCR25
+PCB Layer
+Default
+Symbol
+HOAR0603-1/10W-10KR-0.1%-TCR25
+Designator
+R1
+Unique ID
+gge1
+LCSC Part Name
+陶瓷电阻 10kΩ ±0.1% 100mW
+Supplier Part
+C5123581
+Manufacturer
+Milliohm(毫欧)
+Manufacturer Part
+HoAR0603-1/10W-10KR-0.1%-TCR25
+Supplier Footprint
+0603
+JLCPCB Part Class
+Extended Part
+Datasheet
+<url>
+Supplier
+LCSC
+3D Model Title
+R0603
+Type
+陶瓷电阻
+Value
+10k
+Tolerance
+±0.1%
+Power(Watts)
+100mW
+Temperature Coefficient
+±25ppm/℃
+Name
+10k
+Description
+电阻类型:陶瓷电阻;阻值:10kΩ;精度:±0.1%;功率:100mW;温度系数:±25ppm/℃;
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Comment
+10k
+
+*
+]
+[
+DESIGNATOR
+C1
+FOOTPRINT
+C0603
+PARTTYPE
+100nF/0603/50V
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+100nF/0603/50V
+PCB Layer
+Default
+Symbol
+100NF/0603/50V
+Designator
+C1
+Unique ID
+gge2
+LCSC Part Name
+100nF/0603/50V
+Supplier Part
+C9900013340
+Manufacturer
+
+Manufacturer Part
+100nF/0603/50V
+Supplier Footprint
+C0603
+JLCPCB Part Class
+Extended Part
+Datasheet
+
+Supplier
+LCSC
+3D Model Title
+C0603_L1.6-W0.8-H0.8
+Name
+100nF/0603/50V
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Comment
+100n
+Value
+100n
+
+*
+]
+(
+GND 
+R1-2 HoAR0603-1/10W-10KR-0.1%-TCR25-2 Passive 
+C1-2 100nF/0603/50V-2 Passive 
+)
+(
+VCC 
+R1-1 HoAR0603-1/10W-10KR-0.1%-TCR25-1 Passive 
+C1-1 100nF/0603/50V-1 Passive 
+)

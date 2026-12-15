@@ -6,6 +6,7 @@
 
 - 赛道：AI Agent 赛道
 - 项目起始：2026-12-15
+- 当前版本：0.2.0（见 CHANGELOG.md）
 
 ---
 
@@ -21,11 +22,11 @@
 
 ### 1.3 EDA 接入
 
-以嘉立创 EDA 专业版 CLI 与 .eprj3 工程文件为起点，生成可在嘉立创 EDA 专业版中打开、编辑和校验的工程。
+以嘉立创 EDA 专业版桌面客户端（4.1.118 及以上）的 CLI 与 Source API 为写入通道：独立 headless 会话内建工程、落位元件（库器件由系统库检索确定性绑定）、按网标法布线、等待落盘与文档一致屏障，再由工程自身导出的 Protel2 网表独立回读校验。客户端不可用或版本不足时，按能力条件显式降级为可导入的标准原理图文本或 IR 导出（这两类后端不回读自己写出的文件，b2_pass 恒为 false）。
 
 ### 1.4 预期交付与验证
 
-交付可安装的 Skill 包、中文 README 与验收表、至少 3 个可运行测试案例（RC、LED 串联、IC 去耦）、负向案例、可复现模型运行记录与演示视频。验证采用自建受控矢量 PDF 样例：位号与网络标签与人工标注一致，用嘉立创 EDA 专业版打开生成工程并回读核对网络连通。
+交付可安装的 Skill 包、中文 README 与验收表、至少 3 个可运行测试案例（RC、LED 串联、IC 去耦）、范围外案例与损坏 PDF 负向案例、可复现模型运行记录与演示视频。验证采用自建受控矢量 PDF 样例：位号与网络标签与人工标注一致；在真机上由嘉立创 EDA 专业版导出网表并回读核对网络连通。
 
 ---
 
@@ -33,7 +34,7 @@
 
 - 支持单页矢量 PDF（文字可选中），不支持扫描件、拍照件、多页、层次电路、总线与跨页连接。
 - 适用范围内自动完成转换；范围外输出校对清单或明确拒绝，不静默产出错误结果。
-- 不保证任意 PDF 100% 还原。
+- 不保证任意 PDF 100% 还原；不保证任意图纸都能自动绑定到系统库器件（绑定不唯一即进校对清单）。
 
 ---
 
@@ -45,9 +46,9 @@
 |---|---|---|
 | A1 | 赛事期间新建 GitHub 公开仓库，中文 README | 已完成（2026-12-15） |
 | A2 | 真实连续 commit/PR，非一次性灌入 | 进行中 |
-| A3 | 中文 README + 目标验收表 | 已完成初版，随实现更新 |
-| A4 | 至少 3 个可运行测试案例（安装步骤 + 运行命令 + 预期结果） | 待实现 |
-| A5 | 可复现模型运行记录（模型名 + 版本 + 样例 + 预期 + 命令） | 待实现 |
+| A3 | 中文 README + 目标验收表 | 已完成初版，随实现更新（2026-12-15 更新到 0.2.0） |
+| A4 | 至少 3 个可运行测试案例（安装步骤 + 运行命令 + 预期结果） | 已完成：case01 至 case03 与 2 个负向案例，命令与预期见 §5 |
+| A5 | 可复现模型运行记录（模型名 + 版本 + 样例 + 预期 + 命令） | 待补：未提供模型凭证，evidence/a5 只有占位运行记录，未产生真实模型判定 |
 | A6 | 演示视频 | 待录制 |
 | A7 | README 与视频话题 `#嘉立创EDA AI生态热身赛` | README 已带，视频待录制 |
 | A8 | 仅报一个项目、一个赛道 | 已完成（AI Agent 赛道） |
@@ -57,35 +58,69 @@
 
 | 编号 | 项目 | Pass 判定 | 当前状态 |
 |---|---|---|---|
-| B1 | 唤起准确性 | 典型中英文说法可正确唤起，负向示例不误触发 | 待实现 |
-| B2 | 端到端转换 | 受控样例产出嘉立创可打开、可编辑的工程；须本机实测回填 | 待实测 |
-| B3 | 位号/网络/符号保真 | 受控样例位号与网络与人工标注一致，符号类别准确率达标 | 待实现 |
-| B4 | 回读校验 | 生成工程可回读核对位号数与连通关系并输出报告 | 待实现 |
-| B5 | 校对清单 | 不确定项逐项说明原因 | 待实现 |
-| B6 | 可复现性 | 评测者按命令与样例得到一致结果 | 待实现 |
+| B1 | 唤起准确性 | 典型中英文说法可正确唤起，负向示例不误触发 | 文案已定稿（唤醒说法与负向列表未变），待评测 |
+| B2 | 端到端转换 | 受控样例产出嘉立创可打开、可编辑的工程；须本机实测回填 | 部分通过：case01 真机实测通过（客户端 4.1.128，evidence/case01_live，b2_pass=true）；case02、case03 的符号绑定不唯一，转真机降级进校对清单（NOT PASS） |
+| B3 | 位号/网络/符号保真 | 受控样例位号与网络与人工标注一致，符号类别准确率达标 | 通过：4 个夹具离线回归 golden 100%（evidence/summary.json，符号准确率 8/8） |
+| B4 | 回读校验 | 生成工程可回读核对位号数与连通关系并输出报告 | 通过：case01 真机 Protel2 网表回读 verify_report.json pass=true、diffs=[] |
+| B5 | 校对清单 | 不确定项逐项说明原因 | 通过：case02b 与真机降级样例均有逐项原因（library_ambiguous / value_missing / backend_unverifiable） |
+| B6 | 可复现性 | 评测者按命令与样例得到一致结果 | 通过：selftest 连跑两次整个输出目录逐字节一致（78 个文件全部同 sha256）；夹具离线回归固定 standard-json 并显式 `--offline`（LCEDA_PRO_CLI 指向不存在路径），全程不打开客户端会话，结果与本机是否安装客户端无关 |
 | B7 | 诚实边界声明 | README 明示适用范围、降级行为与不保证 100% 还原 | 已完成 |
-| B8 | 自动转换可验证 | 适用范围内样例零人工产出工程 | 待实现 |
-| B9 | 适用范围可检验 | 提供检查工具，损坏 PDF 明确报错且不产出假工程 | 待实现 |
-| B10 | 降级透明性 | 范围外样例明确标注校对状态，不把降级伪装成通过 | 待实现 |
-| B11 | 模型接入与可复现性 | 至少一家厂商的模型接入并留下可复现运行记录 | 待实现 |
+| B8 | 自动转换可验证 | 适用范围内样例零人工产出工程 | 部分通过：case01 真机 full_auto_pass=true（零人工、零模型、零重试）；case02、case03 未通过 |
+| B9 | 适用范围可检验 | 提供检查工具，损坏 PDF 明确报错且不产出假工程 | 通过：损坏 PDF 退出码 2，只写范围报告，不写 raw/geometry/design_ir |
+| B10 | 降级透明性 | 范围外样例明确标注校对状态，不把降级伪装成通过 | 通过：case02b 与后端降级样例 degraded=true、full_auto_pass=false |
+| B11 | 模型接入与可复现性 | 至少一家厂商的模型接入并留下可复现运行记录 | 待补：未提供模型凭证，未生成真实模型判定；force-llm 诊断模式已实现并可运行占位记录 |
+
+### 3.3 退出码口径
+
+| 退出码 | 含义 | 触发位置 |
+|---|---|---|
+| 0 | 成功（含软降级：校对清单非空、degraded=true） | 全部脚本 |
+| 2 | 输入或文件级硬失败（非矢量、无文本层、加密、损坏、多页），只写范围报告 | scope_check / run_case |
+| 3 | 指定后端不可用（无 CLI、版本低于 4.1.118、命令缺失、符号绑定未解）；auto 链换下一个后端 | write_backend / symbol_resolve --mode api |
+| 4 | 外部接口失败（CLI 信封 ok:false 或超时）；auto 链换下一个后端 | write_backend / symbol_resolve --mode api |
+| 5 | design_ir 违反字段约定或出现非 BackendError 的程序异常；立即终止 auto 链并停止流水线 | ir_build / write_backend / run_case |
+
+b2_pass 的唯一权威是 verify_report.json：b2_pass = write_ok and verifiable and pass。backend_report.json 的 b2_pass 恒为 null 并带 b2_pass_authority 字段；standard-json 与 ir-only 的 verifiable 恒为 false，diffs 记 backend_unverifiable。
 
 ---
 
-## 4. 测试案例规划
+## 4. 测试案例
 
-| 案例 | 输入特征 | 预期结果 |
-|---|---|---|
-| case01_simple_rc | 受控矢量 PDF，RC 简单电路 | 输出可编辑工程，位号与网络一致 |
-| case02_led_series | 受控矢量 PDF，LED 串联 | 输出可编辑工程，元件类别正确 |
-| case03_ic_decouple | 受控矢量 PDF，IC 去耦电路 | 输出可编辑工程，回读校验通过 |
-| 负向案例 | 损坏或不适用 PDF | 明确报错，不生成假工程 |
-
-每个案例的安装步骤、运行命令与预期结果将在实现完成后补齐。
+| 案例 | 输入特征 | 预期结果 | 状态 |
+|---|---|---|---|
+| case01_simple_rc | 受控矢量 PDF，RC 简单电路（R1 10k、C1 100n） | 真机可编辑工程，位号与网络一致，回读通过 | 真机通过（evidence/case01_live） |
+| case02_led_series | 受控矢量 PDF，LED 串联（R1 330R、LED1、C1 100n） | 离线 golden 一致；真机 330R 候选不唯一、LED1 无值，进校对清单 | 离线通过，真机降级（evidence/case02_live_degraded） |
+| case03_ic_decouple | 受控矢量 PDF，IC 去耦（U1 8 脚、C1 100n、C2 10u） | 离线 golden 一致；真机 U1 无型号无法绑定，进校对清单 | 离线通过，真机降级 |
+| case02b_prefix_conflict | 前缀与几何类别冲突 | 范围内判定失败（C2），软降级，校对清单非空 | 通过（evidence/case02b_prefix_conflict） |
+| 负向案例 bad_malformed.pdf | 损坏 PDF | 退出码 2，只写范围报告，不生成工程 | 通过（evidence/bad_scope.json） |
 
 ---
 
 ## 5. 复现方式
 
-Skill 包与样例实现完成后补齐，并按「安装步骤 → 运行命令 → 预期结果」逐案例写明。
+安装：Python 3.9+ 标准库即可；可选 `python -m pip install pymupdf>=1.23` 作为推荐增强（缺失时脚本自动使用内置受控解析并在 extractor 字段标注）。真机写入另需本机安装嘉立创 EDA 专业版桌面客户端 4.1.118 及以上（CLI 可执行文件由 probe_env.py 在 PATH / 安装目录发现，也可用环境变量 LCEDA_PRO_CLI 指定）。
+
+以下命令均在技能根目录执行，产物一律写入显式 --out，不污染技能目录：
+
+```bash
+# 自测：单元断言 + 幂等（同输入两次字节一致）+ 坏 PDF 退出码 2
+python scripts/selftest.py --out "$TMPDIR/pdf-sch-selftest"
+# 夹具离线回归：4 个夹具走 standard-json 后端（子进程强制 --offline，不拉起客户端），golden 位号/网络/符号必须一致
+python scripts/selftest.py --fixtures --out "$TMPDIR/pdf-sch-selftest"
+# 单独跑一个离线夹具（--offline 把 LCEDA_PRO_CLI 指向不存在路径，跳过库绑定步骤）
+python scripts/run_case.py --case case01_simple_rc --backend standard-json --offline --out "$TMPDIR/case01_offline"
+# 真机端到端：case01 走 cli-source 后端（建工程 → 落位 → 布线 → 回读校验）
+python scripts/run_case.py --case case01_simple_rc --backend cli-source --out evidence/case01_live --run-id run001
+# 范围外案例：前缀与几何冲突，软降级 + 校对清单
+python scripts/run_case.py --case case02b_prefix_conflict --backend standard-json --out evidence/case02b_prefix_conflict
+# 汇总：3 个范围内案例的全自动成功率与符号准确率
+python scripts/run_case.py --collect --out evidence
+```
+
+预期结果：selftest 退出码 0 且 report.json 的 errors 为空；case01 真机运行 summary.json 中 full_auto_pass=true、verify_report.json 中 pass=true、b2_pass=true、diffs=[]、review.md 首行为“本次无待确认项（适用范围全自动）”；case02b 的 scope_failed_ids 含 C2、degraded=true、full_auto_pass=false。
+
+证据目录：evidence/case01_live（真机完整链路）、evidence/case01_simple_rc 至 case03_ic_decouple（离线）、evidence/case02b_prefix_conflict（范围外）、evidence/bad_scope.json（损坏 PDF）、evidence/a5（force-llm 占位记录，未产生真实模型判定）、evidence/real_client_probe（真机探测与已知限制）。
+
+`scripts/run_case.py --collect` 的主证据选取规则：同一案例同时存在真机目录 `<case>_live`（或短名 `<caseNN>_live`）与离线目录 `<case>` 时，取真机目录作为该案例的主证据；选取只看目录名（真机 > 离线 > 其它），不按通过与否筛选。
 
 #嘉立创EDA AI生态热身赛

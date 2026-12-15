@@ -1,0 +1,105 @@
+{
+  "needs_review": false,
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        176.0
+      ],
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        176.0
+      ],
+      "wire": "w2"
+    },
+    {
+      "id": "n3",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        276.0
+      ],
+      "wire": "w3"
+    },
+    {
+      "id": "n4",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        473.36,
+        276.0
+      ],
+      "wire": "w4"
+    }
+  ],
+  "nets": [
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "1"
+        },
+        {
+          "component_id": "c2",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "2"
+        },
+        {
+          "component_id": "c2",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "wire_nets": [
+    {
+      "id": "w1",
+      "net": "VCC"
+    },
+    {
+      "id": "w2",
+      "net": "GND"
+    },
+    {
+      "id": "w3",
+      "net": "VCC"
+    },
+    {
+      "id": "w4",
+      "net": "GND"
+    },
+    {
+      "id": "w5",
+      "net": "VCC"
+    },
+    {
+      "id": "w6",
+      "net": "GND"
+    }
+  ]
+}

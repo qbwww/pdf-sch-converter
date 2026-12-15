@@ -1,0 +1,15 @@
+{
+  "b2_pass": true,
+  "b2_pass_authority": "verify_report.json",
+  "empty_reason": "scope_in_auto",
+  "is_full_auto_evidence": false,
+  "items": [],
+  "run_id": "run001",
+  "schema_version": "1.1",
+  "verify": {
+    "diffs": 0,
+    "pass": true,
+    "verifiable": true,
+    "write_ok": true
+  }
+}

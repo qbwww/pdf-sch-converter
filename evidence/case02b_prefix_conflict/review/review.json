@@ -1,0 +1,40 @@
+{
+  "b2_pass": false,
+  "b2_pass_authority": "verify_report.json",
+  "empty_reason": "",
+  "is_full_auto_evidence": false,
+  "items": [
+    {
+      "evidence": "conflicts=[{'ref': 'R1', 'prefix_class': 'resistor', 'outline_class': 'diode'}], unreadable_pin_numbering=[]",
+      "id": "rv1",
+      "kind": "scope",
+      "reason": "C2 not satisfied",
+      "ref": "C2",
+      "severity": "med"
+    },
+    {
+      "evidence": "C2_CONFLICT",
+      "id": "rv2",
+      "kind": "symbol_class",
+      "reason": "model_unavailable_or_invalid_response",
+      "ref": "R1",
+      "severity": "med"
+    },
+    {
+      "evidence": "verify_report.json",
+      "id": "rv-verify-1",
+      "kind": "backend",
+      "reason": "backend_unverifiable {\"reason\": \"backend standard-json has no independent readback\"}",
+      "ref": "backend_unverifiable",
+      "severity": "low"
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.1",
+  "verify": {
+    "diffs": 1,
+    "pass": false,
+    "verifiable": false,
+    "write_ok": true
+  }
+}

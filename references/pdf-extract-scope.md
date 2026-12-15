@@ -25,10 +25,10 @@ extractor 取值为 pymupdf-版本 或 stdlib-simple-pdf-v1。后者是 PyMuPDF 
 | C1 | 位号前缀标准 | geometry.json | 全部位号归一大写后命中统一位号正则 | 软降级 |
 | C2 | 标准符号画法、前缀与几何一致、引脚方位可判 | geometry.json + 符号表 | 前缀类别等于几何类别；IC 必须能读出 1 脚圆点或缺口并按符号表规则编号 | 软降级 |
 | C3 | 元件落在最小符号表覆盖内 | symbol-table.json + geometry.json | 每条 class 与 pin_count 组合在表内 | 软降级 |
-| C4 | 不指定料号或封装 | 调用参数 | 未启用 require-supplier-id | 软降级 |
-| D1 | 环境可用 | env.json | CLI 可用，或 Node 与官方校验器都可用；否则进入 ir-only | 环境降级 |
+| C4 | 不指定料号或封装 | 调用参数 | 未启用 require-supplier-id（该参数已移除，恒为通过） | 软降级 |
+| D1 | 环境可用 | env.json | cli 为 true（客户端 CLI 可用）；否则自动链降级到 standard-json / ir-only | 环境降级 |
 
-A1 与 A3 任一失败即文件级硬失败，退出码 2，只写 scope_report.json，禁止写 raw.json、geometry.json、design_ir.json 或任何工程目录。其余项失败退出码 0，mode 为 degraded，scope_in 为 false，失败 ID 写入 failed_ids，并生成校对清单条目。
+A1 与 A3 任一失败即文件级硬失败，退出码 2，只写 scope_report.json，禁止写 raw.json、geometry.json、design_ir.json 或任何工程目录。其余项失败退出码 0，mode 为 degraded，scope_in 为 false，失败 ID 写入 failed_ids，并生成校对清单条目。scope_report.json 的 env 字段只记录 cli 与 client_version，不再记录 Node 与校验器。
 
 ## 规则版本常量
 

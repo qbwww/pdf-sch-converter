@@ -9,10 +9,36 @@
       "decision": "auto",
       "designator": "R1",
       "id": "c1",
-      "library_candidates": [],
+      "library_binding": {
+        "candidates_count": 1,
+        "device_name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+        "footprint": "R0603",
+        "keyword": "10k 0603 1%",
+        "library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+        "selection_basis": "single_winner",
+        "supplier_id": "C5123581",
+        "symbol_uuid": "6263454ff6d242378fb52c1a537b6c0c"
+      },
+      "library_candidates": [
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+          "supplierId": "C5123581",
+          "symbolUuid": "6263454ff6d242378fb52c1a537b6c0c"
+        }
+      ],
       "needs_review": false,
       "outline_signature": "rect_2pin",
       "pin_count": 2,
+      "pin_map": {
+        "basis": "number",
+        "map": {
+          "1": "1",
+          "2": "2"
+        },
+        "unresolved": []
+      },
       "pins": [
         {
           "number": "1",
@@ -35,14 +61,14 @@
       },
       "rotation": 0,
       "rule_id": "A2+C2",
-      "supplier_id": null,
+      "supplier_id": "C5123581",
       "symbol_class": "resistor",
       "symbol_ref": {
         "outline_signature": "rect_2pin",
         "pin_count": 2,
         "pin_numbering_rule": "left_to_right_1_to_2",
         "symbol_key": "SCH_RESISTOR_2PIN",
-        "table_version": "1.0"
+        "table_version": "1.1"
       },
       "value": "10k"
     },
@@ -54,10 +80,36 @@
       "decision": "auto",
       "designator": "C1",
       "id": "c2",
-      "library_candidates": [],
+      "library_binding": {
+        "candidates_count": 1,
+        "device_name": "100nF/0603/50V",
+        "footprint": "C0603",
+        "keyword": "100nF 0603",
+        "library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+        "selection_basis": "single_winner",
+        "supplier_id": "C9900013340",
+        "symbol_uuid": "164801f538c94e9b98fe375e2e2404e8"
+      },
+      "library_candidates": [
+        {
+          "footprintName": "C0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "100nF/0603/50V",
+          "supplierId": "C9900013340",
+          "symbolUuid": "164801f538c94e9b98fe375e2e2404e8"
+        }
+      ],
       "needs_review": false,
       "outline_signature": "parallel_2pin",
       "pin_count": 2,
+      "pin_map": {
+        "basis": "number",
+        "map": {
+          "1": "1",
+          "2": "2"
+        },
+        "unresolved": []
+      },
       "pins": [
         {
           "number": "1",
@@ -80,14 +132,14 @@
       },
       "rotation": 0,
       "rule_id": "A2+C2",
-      "supplier_id": null,
+      "supplier_id": "C9900013340",
       "symbol_class": "capacitor",
       "symbol_ref": {
         "outline_signature": "parallel_2pin",
         "pin_count": 2,
         "pin_numbering_rule": "left_to_right_1_to_2",
         "symbol_key": "SCH_CAPACITOR_2PIN",
-        "table_version": "1.0"
+        "table_version": "1.1"
       },
       "value": "100n"
     }
@@ -97,40 +149,40 @@
       "id": "n1",
       "kind": "netlabel",
       "name": "VCC",
-      "position": [
-        155.36,
-        176.0
-      ],
+      "position": {
+        "x": 155.36,
+        "y": 176.0
+      },
       "wire": "w1"
     },
     {
       "id": "n2",
       "kind": "netlabel",
       "name": "GND",
-      "position": [
-        473.36,
-        176.0
-      ],
+      "position": {
+        "x": 473.36,
+        "y": 176.0
+      },
       "wire": "w2"
     },
     {
       "id": "n3",
       "kind": "netlabel",
       "name": "VCC",
-      "position": [
-        155.36,
-        276.0
-      ],
+      "position": {
+        "x": 155.36,
+        "y": 276.0
+      },
       "wire": "w3"
     },
     {
       "id": "n4",
       "kind": "netlabel",
       "name": "GND",
-      "position": [
-        473.36,
-        276.0
-      ],
+      "position": {
+        "x": 473.36,
+        "y": 276.0
+      },
       "wire": "w4"
     }
   ],
@@ -180,7 +232,7 @@
     "rule_version": "scope-rules-v2"
   },
   "review_items": [],
-  "run_id": "live001",
+  "run_id": "run001",
   "schema_version": "1.1",
   "scope_result": {
     "checks_ref": "scope_report.json",

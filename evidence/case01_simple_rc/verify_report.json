@@ -1,17 +1,51 @@
 {
+  "actual": {
+    "designators": [],
+    "nets": {}
+  },
   "b2_pass": false,
   "backend": "standard-json",
-  "diffs": [],
-  "expected_designators": [
-    "C1",
-    "R1"
+  "checks": {
+    "format_validate": null
+  },
+  "diffs": [
+    {
+      "kind": "backend_unverifiable",
+      "reason": "backend standard-json has no independent readback"
+    }
   ],
-  "expected_nets": [
-    "GND",
-    "VCC"
-  ],
-  "pass": true,
+  "expected": {
+    "designators": [
+      "C1",
+      "R1"
+    ],
+    "nets": {
+      "GND": [
+        [
+          "C1",
+          "2"
+        ],
+        [
+          "R1",
+          "2"
+        ]
+      ],
+      "VCC": [
+        [
+          "C1",
+          "1"
+        ],
+        [
+          "R1",
+          "1"
+        ]
+      ]
+    }
+  },
+  "pass": false,
   "run_id": "run001",
-  "schema_version": "1.0",
-  "verifiable": true
+  "schema_version": "1.1",
+  "source": null,
+  "verifiable": false,
+  "write_ok": true
 }

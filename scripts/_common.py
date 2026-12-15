@@ -143,46 +143,226 @@ def symbol_table_coverage():
 
 
 # ---------------------------------------------------------------------------
-# CLI discovery (shared by probe_env / symbol_resolve)
+# CLI discovery (shared by probe_env / symbol_resolve / cli_bridge)
 # ---------------------------------------------------------------------------
 
+# Single source of truth for the minimum desktop client version that exposes the
+# Source API write path used by the cli-source backend. Never duplicate this
+# number in other modules.
+MIN_CLIENT_VERSION = (4, 1, 118)
 
-def discover_cli():
-    """Return the JLCEDA/EasyEDA Pro CLI executable path without requiring PATH.
 
-    Order: explicit override -> PATH -> platform install locations. Returns ""
-    when nothing is installed. Callers then fall back to eprj3-direct/ir-only.
+def discover_cli_info():
+    """Locate the JLCEDA/EasyEDA Pro CLI executable and say how it was found.
+
+    Returns {"executable": abs path or "", "command": basename without .exe,
+    "source": one of env_override|PATH|ProgramFiles|ProgramFiles(x86)|
+    LOCALAPPDATA|macos_app|home_bin|not_found}. When LCEDA_PRO_CLI /
+    EASYEDA_PRO_CLI is set the override is authoritative: a bad override yields
+    not_found instead of silently falling through to another installation.
     """
     override = os.environ.get("LCEDA_PRO_CLI") or os.environ.get("EASYEDA_PRO_CLI") or ""
-    if override and Path(override).is_file():
-        return str(Path(override).resolve())
+    if override:
+        candidate = Path(override)
+        if candidate.is_file():
+            resolved = candidate.resolve()
+            return {"executable": str(resolved), "command": resolved.stem, "source": "env_override"}
+        return {"executable": "", "command": "", "source": "not_found"}
 
     for name in ("lceda-pro", "easyeda-pro"):
         found = shutil.which(name)
         if found:
-            return found
+            resolved = Path(found).resolve()
+            return {"executable": str(resolved), "command": resolved.stem, "source": "PATH"}
 
     candidates = []
     if os.name == "nt":
-        roots = [
-            os.environ.get("ProgramFiles", ""),
-            os.environ.get("ProgramFiles(x86)", ""),
-            os.environ.get("LOCALAPPDATA", ""),
-        ]
-        for root in roots:
+        for env_name in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            root = os.environ.get(env_name, "")
+            if not root:
+                continue
             for name in ("lceda-pro", "easyeda-pro"):
-                candidates.append(Path(root) / name / (name + ".exe"))
+                candidates.append((env_name, Path(root) / name / (name + ".exe")))
     else:
-        candidates += [
+        for path in (
             Path("/Applications/lceda-pro.app/Contents/MacOS/lceda-pro"),
             Path("/Applications/easyeda-pro.app/Contents/MacOS/easyeda-pro"),
-            Path.home() / ".local" / "bin" / "lceda-pro",
-            Path.home() / ".local" / "bin" / "easyeda-pro",
-        ]
-    for candidate in candidates:
+        ):
+            candidates.append(("macos_app", path))
+        for name in ("lceda-pro", "easyeda-pro"):
+            candidates.append(("home_bin", Path.home() / ".local" / "bin" / name))
+    for source, candidate in candidates:
         if candidate.is_file():
-            return str(candidate.resolve())
-    return ""
+            resolved = candidate.resolve()
+            return {"executable": str(resolved), "command": resolved.stem, "source": source}
+    return {"executable": "", "command": "", "source": "not_found"}
+
+
+def discover_cli():
+    """Return the CLI executable path ("" when absent). Compatibility wrapper."""
+    return discover_cli_info()["executable"]
+
+
+# ---------------------------------------------------------------------------
+# Path scrubbing: no drive-letter or install path may reach any evidence file
+# ---------------------------------------------------------------------------
+
+_URL_RE = re.compile(r"https?://[^\s\"'`<>|]+")
+_DRIVE_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:[\\/][^\s\"'`<>|]*")
+
+
+def scrub_paths(text):
+    """Strip URLs and absolute paths from any text written to evidence.
+
+    Order matters: literal replacements (skill dir, scripts dir, python) run
+    BEFORE the drive-letter regex, because the regex stops at the first space
+    and would otherwise truncate an install path that contains a space, leaving
+    its tail behind in the output.
+    """
+    if text is None:
+        return ""
+    out = str(text)
+    out = _URL_RE.sub("<url>", out)
+    needles = [
+        (str(SKILL_DIR), "<skill_dir>"),
+        (str(SKILL_DIR).replace("\\", "\\\\"), "<skill_dir>"),
+        (str(SKILL_DIR).replace("\\", "/"), "<skill_dir>"),
+        (str(SCRIPTS_DIR), "<scripts_dir>"),
+        (str(SCRIPTS_DIR).replace("\\", "\\\\"), "<scripts_dir>"),
+        (str(SCRIPTS_DIR).replace("\\", "/"), "<scripts_dir>"),
+        (sys.executable, "<python>"),
+        (sys.executable.replace("\\", "\\\\"), "<python>"),
+        (sys.executable.replace("\\", "/"), "<python>"),
+    ]
+    for needle, replacement in needles:
+        if needle:
+            out = out.replace(needle, replacement)
+    out = _DRIVE_RE.sub("<path>", out)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# design_ir contract (single coordinate shape: {"x": n, "y": n})
+# ---------------------------------------------------------------------------
+
+IR_SCHEMA_VERSION = "1.1"
+SYMBOL_CLASSES = (
+    "resistor", "capacitor", "inductor", "diode", "led",
+    "ic", "transistor", "connector", "unknown",
+)
+
+
+class IRContractError(ValueError):
+    """Raised when design_ir.json violates the documented contract.
+
+    Callers must treat this as a fatal program error (exit code 5): never
+    degrade, never retry, never fall back to another backend.
+    """
+
+
+def position_xy(value, where):
+    """Return (x, y) from an IR single-point coordinate. Dict shape only."""
+    if not isinstance(value, dict):
+        raise IRContractError(
+            where + ": position must be an object with numeric x and y, got " + type(value).__name__
+        )
+    x = value.get("x")
+    y = value.get("y")
+    for key, item in (("x", x), ("y", y)):
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise IRContractError(where + ": position." + key + " must be a number")
+    return x, y
+
+
+def _validate_point_list(points, where):
+    if not isinstance(points, list) or len(points) < 2:
+        raise IRContractError(where + ": points must be a list of at least 2 [x, y] pairs")
+    for index, point in enumerate(points):
+        if not isinstance(point, (list, tuple)) or len(point) != 2:
+            raise IRContractError(where + "[" + str(index) + "]: point must be [x, y]")
+        for item in point:
+            if isinstance(item, bool) or not isinstance(item, (int, float)):
+                raise IRContractError(where + "[" + str(index) + "]: coordinates must be numbers")
+
+
+def validate_ir(ir):
+    """Assert the design_ir contract; raise IRContractError on any violation."""
+    if not isinstance(ir, dict):
+        raise IRContractError("design_ir must be a JSON object")
+    components = ir.get("components")
+    if not isinstance(components, list):
+        raise IRContractError("components must be a list")
+    seen_ids = {}
+    for index, comp in enumerate(components):
+        where = "components[" + str(index) + "]"
+        if not isinstance(comp, dict):
+            raise IRContractError(where + " must be an object")
+        comp_id = comp.get("id")
+        if not isinstance(comp_id, str) or not comp_id:
+            raise IRContractError(where + ".id must be a non-empty string")
+        if comp_id in seen_ids:
+            raise IRContractError(where + ".id duplicates " + comp_id)
+        if comp.get("symbol_class") not in SYMBOL_CLASSES:
+            raise IRContractError(where + ".symbol_class invalid: " + repr(comp.get("symbol_class")))
+        position_xy(comp.get("position"), where + ".position")
+        pins = comp.get("pins")
+        if not isinstance(pins, list):
+            raise IRContractError(where + ".pins must be a list")
+        pin_numbers = set()
+        for pin_index, pin in enumerate(pins):
+            pin_where = where + ".pins[" + str(pin_index) + "]"
+            if not isinstance(pin, dict):
+                raise IRContractError(pin_where + " must be an object")
+            number = pin.get("number")
+            if not isinstance(number, str) or not number:
+                raise IRContractError(pin_where + ".number must be a non-empty string")
+            position_xy(pin.get("position"), pin_where + ".position")
+            pin_numbers.add(number)
+        seen_ids[comp_id] = pin_numbers
+
+    wires = ir.get("wires", [])
+    if not isinstance(wires, list):
+        raise IRContractError("wires must be a list")
+    for index, wire in enumerate(wires):
+        if not isinstance(wire, dict):
+            raise IRContractError("wires[" + str(index) + "] must be an object")
+        _validate_point_list(wire.get("points"), "wires[" + str(index) + "].points")
+
+    netlabels = ir.get("netlabels", [])
+    if not isinstance(netlabels, list):
+        raise IRContractError("netlabels must be a list")
+    for index, label in enumerate(netlabels):
+        where = "netlabels[" + str(index) + "]"
+        if not isinstance(label, dict):
+            raise IRContractError(where + " must be an object")
+        name = label.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise IRContractError(where + ".name must be a non-empty string")
+        position_xy(label.get("position"), where + ".position")
+
+    nets = ir.get("nets", [])
+    if not isinstance(nets, list):
+        raise IRContractError("nets must be a list")
+    for index, net in enumerate(nets):
+        where = "nets[" + str(index) + "]"
+        if not isinstance(net, dict):
+            raise IRContractError(where + " must be an object")
+        members = net.get("members", [])
+        if not isinstance(members, list):
+            raise IRContractError(where + ".members must be a list")
+        for member_index, member in enumerate(members):
+            member_where = where + ".members[" + str(member_index) + "]"
+            if not isinstance(member, dict):
+                raise IRContractError(member_where + " must be an object")
+            component_id = member.get("component_id")
+            if component_id not in seen_ids:
+                raise IRContractError(member_where + ".component_id unknown: " + repr(component_id))
+            pin = member.get("pin")
+            if pin not in seen_ids[component_id]:
+                raise IRContractError(
+                    member_where + ".pin " + repr(pin) + " not in component " + str(component_id)
+                )
+    return None
 
 
 # ---------------------------------------------------------------------------

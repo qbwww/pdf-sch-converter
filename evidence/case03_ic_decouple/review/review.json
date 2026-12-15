@@ -1,0 +1,40 @@
+{
+  "b2_pass": false,
+  "b2_pass_authority": "verify_report.json",
+  "empty_reason": "",
+  "is_full_auto_evidence": false,
+  "items": [
+    {
+      "evidence": "symbol_refs.json",
+      "id": "rv1",
+      "kind": "library",
+      "reason": "value_missing",
+      "ref": "U1",
+      "severity": "med"
+    },
+    {
+      "evidence": "symbol_refs.json",
+      "id": "rv2",
+      "kind": "library",
+      "reason": "no_candidates",
+      "ref": "C2",
+      "severity": "med"
+    },
+    {
+      "evidence": "verify_report.json",
+      "id": "rv-verify-1",
+      "kind": "backend",
+      "reason": "backend_unverifiable {\"reason\": \"backend standard-json has no independent readback\"}",
+      "ref": "backend_unverifiable",
+      "severity": "low"
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.1",
+  "verify": {
+    "diffs": 1,
+    "pass": false,
+    "verifiable": false,
+    "write_ok": true
+  }
+}

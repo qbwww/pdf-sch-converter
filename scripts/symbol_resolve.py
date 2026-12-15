@@ -1,49 +1,49 @@
-"""Resolve components against the bundled minimal symbol table.
+"""Resolve components against the bundled hint table and (optionally) the library.
 
-Default mode is table (zero network calls, zero BETA API calls). API mode is only
-entered with --require-supplier-id and never fabricates identifiers.
+--mode table (default): offline, zero network, zero CLI. Produces symbol_class /
+symbol_key references exactly as before.
+--mode api: additionally binds every component to a real system-library device
+through a headless CLI session (lib_Device.search) and builds the PDF->library
+pin map (lib_Symbol.getGeometry). Unresolved or ambiguous parts are never
+guessed: they are written to the review list with an explicit reason.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import re
 import sys
 
+import cli_bridge
+import sch_plan
 from _common import (
     REFERENCES_DIR,
     class_from_outline,
-    discover_cli,
+    discover_cli_info,
     dump_json,
     emit,
-    fail,
     load_json,
     prefix_class,
     resolve_input,
     resolve_output,
+    scrub_paths,
     symbol_table_lookup,
 )
 
-
-def _discover_cli():
-    executable = discover_cli()
-    if not executable:
-        return "", ""
-    try:
-        result = subprocess.run([executable, "--help"], capture_output=True, text=True, timeout=5)
-        return executable, result.stdout[:2000]
-    except (OSError, subprocess.SubprocessError):
-        return executable, ""
+RESULT_SCHEMA = "1.0"
+SEARCHABLE_CLASSES = ("resistor", "capacitor", "inductor", "diode", "led", "ic", "transistor", "connector")
 
 
-def resolve(geometry, scope, mode, require_supplier_id, table):
+# ---------------------------------------------------------------------------
+# table mode (offline; semantics unchanged)
+# ---------------------------------------------------------------------------
+
+
+def resolve_table(geometry, scope, table):
     failed_ids = set(scope.get("failed_ids", [])) if scope else set()
     items = []
     degraded = False
-    cli_executable, help_text = _discover_cli() if mode == "api" else ("", "")
-    api_available = bool(cli_executable and help_text and "invoke" in help_text)
-
     for comp in geometry.get("components", []):
         ref = comp.get("designator", "")
         symbol_class = prefix_class(ref) or class_from_outline(comp.get("outline_signature", ""))
@@ -62,23 +62,14 @@ def resolve(geometry, scope, mode, require_supplier_id, table):
             needs_review = True
             reason = (reason + "+c3_out_of_coverage").strip("+")
             degraded = True
-
-        candidates = []
-        if require_supplier_id:
-            degraded = True
-            needs_review = True
-            reason = (reason + "+supplier_id_requested").strip("+")
-            if api_available:
-                reason = (reason + "+api_candidates_unavailable_without_runtime_doc").strip("+")
-            else:
-                reason = (reason + "+cli_not_discovered").strip("+")
-
         items.append(
             {
                 "id": comp.get("id", ""),
                 "ref": ref,
                 "symbol_class": symbol_class,
                 "pin_count": comp.get("pin_count", 0),
+                "value": comp.get("value", ""),
+                "pdf_pins": [pin.get("number", "") for pin in comp.get("pins", [])],
                 "symbol_ref": (
                     {
                         "table_version": table.get("table_version", ""),
@@ -92,44 +83,392 @@ def resolve(geometry, scope, mode, require_supplier_id, table):
                 ),
                 "needs_review": needs_review,
                 "reason": reason,
-                "library_candidates": candidates,
+                "library_binding": None,
+                "pin_map": None,
+                "library_candidates": [],
                 "chosen_candidate": None,
                 "supplier_id": None,
+                "search": None,
             }
         )
     return {
-        "schema_version": "1.0",
-        "mode": mode,
+        "schema_version": RESULT_SCHEMA,
+        "mode": "table",
         "table_version": table.get("table_version", ""),
-        "api_call_attempted": mode == "api" and api_available,
-        "api_available": api_available,
+        "table_kind": table.get("table_kind", ""),
         "degraded": degraded,
+        "binding": {"attempted": False, "ok": False, "cli_command": "", "client_version": "", "bound": 0,
+                    "total": len(items), "unresolved": [], "error": None},
         "items": items,
     }
 
 
+# ---------------------------------------------------------------------------
+# api mode: keyword generation + deterministic candidate selection
+# ---------------------------------------------------------------------------
+
+
+def _norm_k(text):
+    return re.sub(r"(\d+)[kK](\d)", lambda m: m.group(1) + "." + m.group(2) + "K", str(text or ""))
+
+
+def value_norm(text, symbol_class):
+    """Normalise a PDF value string into a search value token (deterministic)."""
+    raw = str(text or "").strip().replace("\u03bc", "u").replace("\u00b5", "u").replace("\u03a9", "").replace("\u6b27", "")
+    raw = raw.replace(" ", "")
+    if not raw:
+        return ""
+    if symbol_class == "resistor":
+        match = re.match(r"^(\d+(?:\.\d+)?)([kKmMrR]?)$", raw)
+        if match:
+            unit = {"k": "k", "K": "k", "M": "M", "m": "M", "R": "R", "r": "R", "": ""}[match.group(2)]
+            return match.group(1) + unit
+        return raw
+    if symbol_class == "capacitor":
+        match = re.match(r"^(\d+(?:\.\d+)?)([pnumPNUM]?)([fF]?)$", raw)
+        if match:
+            return match.group(1) + match.group(2).lower() + "F"
+        return raw
+    return raw
+
+
+def keywords_for(symbol_class, value_token, table, package):
+    templates = (table.get("search_templates") or {}).get(symbol_class) or []
+    keywords = []
+    for template in templates:
+        keyword = template.format(value=value_token, package=package).strip()
+        keyword = re.sub(r"\s+", " ", keyword)
+        if keyword and keyword not in keywords:
+            keywords.append(keyword)
+    return keywords
+
+
+def filter_candidates(candidates, ctx):
+    """Return the candidates that pass every deterministic filter.
+
+    ctx: symbol_class, value_token, package_token, keyword
+    Filters: (1) usable identifiers (symbolUuid + libraryUuid + supplierId),
+    (2) class include/exclude regex, (3) footprint carries the package token,
+    (4) name/footprint carries the value token, (5) when the keyword carries the
+    package token the device name must carry it too.
+    """
+    table = ctx["table"]
+    class_filter = (table.get("class_filter") or {}).get(ctx["symbol_class"]) or {}
+    include = re.compile(class_filter.get("include", r"."), re.IGNORECASE)
+    exclude = re.compile(class_filter.get("exclude", r"(?!x)x"), re.IGNORECASE)
+    value_token = _norm_k(ctx.get("value_token") or "").lower()
+    package_token = (ctx.get("package_token") or "").lower()
+    keyword_has_package = bool(package_token) and package_token in (ctx.get("keyword") or "").lower()
+    kept = []
+    for cand in candidates or []:
+        if not isinstance(cand, dict):
+            continue
+        name = str(cand.get("name", ""))
+        footprint = str(cand.get("footprintName", ""))
+        symbol_uuid = str(cand.get("symbolUuid", ""))
+        library_uuid = str(cand.get("libraryUuid", ""))
+        supplier_id = str(cand.get("supplierId", ""))
+        if not symbol_uuid or not library_uuid or not supplier_id:
+            continue
+        haystack = name + " " + footprint
+        # Include/exclude patterns are matched against the device name and the
+        # footprint separately: footprints such as R0603 / C0603 carry the
+        # package series while the name carries the manufacturer part number.
+        if not (include.search(name) or include.search(footprint)):
+            continue
+        if exclude.search(name) or exclude.search(footprint):
+            continue
+        if package_token and package_token not in footprint.lower():
+            continue
+        if value_token and value_token not in _norm_k(haystack).lower():
+            continue
+        if keyword_has_package and package_token not in name.lower():
+            continue
+        kept.append(cand)
+    kept.sort(key=lambda item: (str(item.get("supplierId", "")), str(item.get("name", ""))))
+    return kept
+
+
+def select_candidate(candidates, ctx):
+    """Deterministic decision over the filtered candidates of one keyword."""
+    kept = filter_candidates(candidates, ctx)
+    if len(kept) == 1:
+        return {"kept": kept, "choice": kept[0], "basis": "single_winner", "reason": ""}
+    if len(kept) >= 2:
+        symbols = {str(item.get("symbolUuid", "")) for item in kept}
+        if len(symbols) == 1:
+            return {"kept": kept, "choice": kept[0], "basis": "same_symbol", "reason": ""}
+        return {"kept": kept, "choice": None, "basis": None, "reason": "library_ambiguous"}
+    return {"kept": [], "choice": None, "basis": None, "reason": "no_candidates"}
+
+
+# ---------------------------------------------------------------------------
+# api mode: CLI probes
+# ---------------------------------------------------------------------------
+
+SEARCH_JS_HEAD = cli_bridge.SURFACE_SEARCH_JS + cli_bridge.LIB_READY_JS + "const kws = __CLI__.args.keywords;\nconst limit = __CLI__.args.limit;\nconst page = __CLI__.args.page;\nconst out = {};\n" \
+    "if (!__libState.ok) return { __lib: __libState };\n" \
+    "for (const kw of kws) {\n  try {\n    const r = await eda.lib_Device.search(kw, undefined, undefined, undefined, limit, page);\n    out[kw] = { ok: true, items: (r || []).map(x => ({ name: x.name || '', supplierId: x.supplierId || '', symbolUuid: x.symbolUuid || '', footprintName: x.footprintName || '', libraryUuid: x.libraryUuid || '' })) };\n  } catch (e) {\n    out[kw] = { ok: false, error: String(e) };\n  }\n}\nreturn out;\n"
+
+GEOMETRY_JS_HEAD = cli_bridge.SURFACE_GEOMETRY_JS + cli_bridge.LIB_READY_JS + "const syms = __CLI__.args.symbols;\nconst out = {};\n" \
+    "if (!__libState.ok) return { __lib: __libState };\n" \
+    "for (const s of syms) {\n  try {\n    const g = await eda.lib_Symbol.getGeometry(s.symbolUuid, s.libraryUuid);\n    const pins = (g && g.pins) || [];\n    out[s.key] = { ok: true, pins: pins.map(p => ({ pinNumber: String(p.pinNumber === undefined ? '' : p.pinNumber), pinName: String(p.pinName === undefined ? '' : p.pinName), side: p.side || '' })) };\n  } catch (e) {\n    out[s.key] = { ok: false, error: String(e) };\n  }\n}\nreturn out;\n"
+
+
+def bind_items(result, table, env, evidence_dir, client_version, package):
+    """Fill library_binding / pin_map on the table-mode items via a CLI session."""
+    package = package or "0603"
+    limit = int(table.get("search_limit", 5))
+    page = int(table.get("search_page", 1))
+    items = result["items"]
+    info = discover_cli_info()
+    executable = info["executable"]
+    binding = {
+        "attempted": False,
+        "ok": False,
+        "cli_command": info.get("command", "") or env.get("cli_command", ""),
+        "client_version": client_version,
+        "bound": 0,
+        "total": len(items),
+        "unresolved": [],
+        "error": None,
+    }
+    result["binding"] = binding
+    if not env.get("cli"):
+        binding["error"] = "cli_not_available"
+        for item in items:
+            binding["unresolved"].append({"ref": item["ref"], "reason": "cli_not_available"})
+        return 3
+    if not executable:
+        binding["error"] = "cli_not_found"
+        for item in items:
+            binding["unresolved"].append({"ref": item["ref"], "reason": "cli_not_found"})
+        return 3
+    binding["attempted"] = True
+
+    # Plan searches per item.
+    plan = {}
+    keyword_owner = {}
+    for item in items:
+        symbol_class = item.get("symbol_class")
+        if symbol_class not in SEARCHABLE_CLASSES or symbol_class not in (table.get("search_templates") or {}):
+            item["needs_review"] = True
+            item["reason"] = (item.get("reason", "") + "+search_not_supported").strip("+")
+            result["degraded"] = True
+            continue
+        token = value_norm(item.get("value", ""), symbol_class)
+        if not token:
+            item["search"] = {"keyword": "", "attempted": False, "returned": 0, "candidates": [],
+                              "note": "value_missing"}
+            item["needs_review"] = True
+            item["reason"] = (item.get("reason", "") + "+value_missing").strip("+")
+            result["degraded"] = True
+            continue
+        keywords = keywords_for(symbol_class, token, table, package)
+        plan[item["ref"]] = {"token": token, "keywords": keywords, "tried": []}
+        for keyword in keywords:
+            keyword_owner.setdefault(keyword, []).append(item["ref"])
+
+    keyword_list = sorted(keyword_owner)
+    surface_error = ""
+    try:
+        with cli_bridge.session(executable, evidence_dir) as handle:
+            session_id = handle["session_id"]
+            if keyword_list:
+                payload = cli_bridge.invoke(
+                    executable, session_id, "search_01", SEARCH_JS_HEAD, evidence_dir,
+                    args={"keywords": keyword_list, "limit": limit, "page": page}, timeout_ms=180000,
+                )
+                responses = payload.get("value") or {}
+                if isinstance(responses, dict) and "__surface" in responses:
+                    # typeof probe failed: lib_Device.search is not on this client.
+                    binding["error"] = str(responses["__surface"])
+                    for item in items:
+                        binding["unresolved"].append({"ref": item["ref"], "reason": "surface_missing"})
+                    return 3
+                if isinstance(responses, dict) and "__lib" in responses:
+                    binding["error"] = "library_not_ready"
+            else:
+                responses = {}
+            # Decide per item.
+            bound_symbols = []
+            for item in items:
+                entry = plan.get(item["ref"])
+                if not entry:
+                    continue
+                symbol_class = item["symbol_class"]
+                ctx_base = {"table": table, "symbol_class": symbol_class, "value_token": entry["token"],
+                            "package_token": package}
+                search_info = {"keyword": "", "attempted": True, "returned": 0, "candidates": [], "attempts": []}
+                outcome = None
+                for keyword in entry["keywords"]:
+                    response = responses.get(keyword) or {}
+                    if isinstance(response, dict) and response.get("ok"):
+                        candidates = response.get("items", [])
+                    else:
+                        candidates = []
+                    ctx = dict(ctx_base)
+                    ctx["keyword"] = keyword
+                    outcome = select_candidate(candidates, ctx)
+                    search_info["attempts"].append(
+                        {"keyword": keyword, "returned": len(candidates), "kept": len(outcome["kept"])}
+                    )
+                    search_info["keyword"] = keyword
+                    search_info["returned"] = len(candidates)
+                    search_info["candidates"] = candidates
+                    if outcome["reason"] == "library_ambiguous":
+                        break
+                    if outcome["choice"] is not None:
+                        break
+                    if isinstance(response, dict) and not response.get("ok"):
+                        break
+                search_info["attempted"] = bool(search_info["attempts"])
+                item["search"] = search_info
+                if outcome is None:
+                    continue
+                item["library_candidates"] = outcome["kept"]
+                if outcome["choice"] is not None:
+                    chosen = outcome["choice"]
+                    item["chosen_candidate"] = {
+                        "name": chosen.get("name", ""),
+                        "supplierId": chosen.get("supplierId", ""),
+                        "symbolUuid": chosen.get("symbolUuid", ""),
+                        "footprintName": chosen.get("footprintName", ""),
+                        "libraryUuid": chosen.get("libraryUuid", ""),
+                    }
+                    item["supplier_id"] = chosen.get("supplierId", "")
+                    item["library_binding"] = {
+                        "library_uuid": chosen.get("libraryUuid", ""),
+                        "device_name": chosen.get("name", ""),
+                        "symbol_uuid": chosen.get("symbolUuid", ""),
+                        "supplier_id": chosen.get("supplierId", ""),
+                        "footprint": chosen.get("footprintName", ""),
+                        "keyword": search_info["keyword"],
+                        "selection_basis": outcome["basis"],
+                        "candidates_count": len(outcome["kept"]),
+                    }
+                    bound_symbols.append({"key": item["ref"], "symbolUuid": chosen.get("symbolUuid", ""),
+                                          "libraryUuid": chosen.get("libraryUuid", "")})
+                else:
+                    item["needs_review"] = True
+                    reason = outcome["reason"] if outcome["reason"] else "library_no_match"
+                    item["reason"] = (item.get("reason", "") + "+" + reason).strip("+")
+                    result["degraded"] = True
+
+            # Pin maps from library symbol geometry.
+            geometry_responses = {}
+            if bound_symbols:
+                payload = cli_bridge.invoke(
+                    executable, session_id, "symbol_geometry_01", GEOMETRY_JS_HEAD, evidence_dir,
+                    args={"symbols": bound_symbols}, timeout_ms=120000,
+                )
+                geometry_responses = payload.get("value") or {}
+                if isinstance(geometry_responses, dict) and "__surface" in geometry_responses:
+                    surface_error = str(geometry_responses["__surface"])
+                    geometry_responses = {}
+    except cli_bridge.CliError as exc:
+        binding["error"] = exc.kind + ":" + scrub_paths(str(exc.detail))[:200]
+        for item in items:
+            binding["unresolved"].append({"ref": item["ref"], "reason": "cli_" + exc.kind})
+        return exc.code
+
+    pin_map_source = {}
+    for item in items:
+        binding_row = item.get("library_binding")
+        if not binding_row:
+            continue
+        ref = item["ref"]
+        response = geometry_responses.get(ref) or {}
+        if not response.get("ok") or not response.get("pins"):
+            item["pin_map"] = None
+            pin_map_source[ref] = "placed_geometry"
+            continue
+        pin_map = sch_plan.build_pin_map(
+            item.get("symbol_class"),
+            (item.get("symbol_ref") or {}).get("pin_numbering_rule"),
+            item.get("pdf_pins") or [],
+            response.get("pins", []),
+            table=table,
+        )
+        item["pin_map"] = pin_map
+        pin_map_source[ref] = "symbol_resolve"
+        if pin_map.get("unresolved"):
+            item["needs_review"] = True
+            item["reason"] = (item.get("reason", "") + "+pin_map_unresolved").strip("+")
+            result["degraded"] = True
+
+    bound = 0
+    for item in items:
+        binding_row = item.get("library_binding")
+        pin_map = item.get("pin_map")
+        if binding_row and isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved"):
+            bound += 1
+        else:
+            reason = "pin_map_unresolved" if binding_row else (item.get("reason") or "library_no_match")
+            binding["unresolved"].append({"ref": item["ref"], "reason": reason})
+    binding["bound"] = bound
+    binding["ok"] = bound == len(items) and bool(items)
+    result["pin_map_source"] = pin_map_source
+    if surface_error:
+        # typeof probe failed: lib_Symbol.getGeometry is not on this client.
+        binding["error"] = surface_error
+        binding["ok"] = False
+        return 3
+    return 0
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Resolve symbols with the bundled table")
+    parser = argparse.ArgumentParser(description="Resolve symbols with the bundled hint table or the library")
     parser.add_argument("--geometry", required=True)
     parser.add_argument("--scope")
     parser.add_argument("--mode", choices=["table", "api"], default="table")
-    parser.add_argument("--require-supplier-id", action="store_true")
+    parser.add_argument("--refs", help="symbol_refs.json from --mode table (required for --mode api)")
+    parser.add_argument("--env", help="env.json (required for --mode api)")
+    parser.add_argument("--package", default="")
+    parser.add_argument("--evidence-dir", default="")
     parser.add_argument("--table", default=str(REFERENCES_DIR / "symbol-table.json"))
     parser.add_argument("--out", required=True)
     parser.add_argument("--run-id", default="run001")
     args = parser.parse_args()
 
-    geometry = load_json(resolve_input(args.geometry))
-    scope = load_json(resolve_input(args.scope)) if args.scope else {}
     table_path = resolve_input(args.table)
-    if not table_path.is_file():
-        fail("symbol table not found: " + str(table_path), 3)
     table = load_json(table_path)
-    result = resolve(geometry, scope, args.mode, args.require_supplier_id, table)
+    out_path = resolve_output(args.out)
+
+    if args.mode == "table":
+        geometry = load_json(resolve_input(args.geometry))
+        scope = load_json(resolve_input(args.scope)) if args.scope else {}
+        result = resolve_table(geometry, scope, table)
+        result["run_id"] = args.run_id
+        target = dump_json(out_path, result)
+        emit({"ok": True, "out": str(target), "mode": "table", "degraded": result["degraded"],
+              "items": len(result["items"])})
+        return 0
+
+    # ----- api mode -----
+    if not args.refs:
+        fail("--refs is required for --mode api", 5)
+    refs_path = resolve_input(args.refs)
+    if not refs_path.is_file():
+        fail("refs file not found: " + refs_path.name, 5)
+    result = load_json(refs_path)
+    if not isinstance(result.get("items"), list):
+        fail("refs file has no items list", 5)
+    geometry = load_json(resolve_input(args.geometry))
+    env = load_json(resolve_input(args.env)) if args.env else {}
+    result["mode"] = "api"
+    client_version = str(env.get("client_version", ""))
+    evidence_dir = args.evidence_dir or str(out_path.parent / "symbol_api_evidence")
+    package = (args.package or os.environ.get("PDF2SCH_PACKAGE") or table.get("search_package_default") or "0603").strip()
+    exit_code = bind_items(result, table, env, evidence_dir, client_version, package)
     result["run_id"] = args.run_id
-    target = dump_json(resolve_output(args.out), result)
-    emit({"ok": True, "out": str(target), "mode": args.mode, "degraded": result["degraded"], "items": len(result["items"])})
-    return 0
+    result["client_version"] = client_version
+    target = dump_json(out_path, result)
+    binding = result.get("binding", {})
+    emit({"ok": exit_code == 0, "out": str(target), "mode": "api", "bound": binding.get("bound", 0),
+          "total": binding.get("total", len(result.get("items", []))), "degraded": result.get("degraded", False),
+          "error": binding.get("error")})
+    return exit_code
 
 
 if __name__ == "__main__":

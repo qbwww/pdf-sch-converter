@@ -1,148 +1,622 @@
-"""Preferred backend: CLI session + Source API, discovered at runtime."""
+"""cli-source backend: writes design_ir.json as a real JLCEDA Pro project.
+
+Path: CLI session (headless) -> createProject -> openProject -> (createSchematic
+only when the project has no page) -> sch_SourcePrimitiveComponent.add ->
+waitForPersistReady -> sch_SourcePin.getGeometry -> sch_SourcePrimitiveWire.add
++ sch_SourcePrimitiveAttribute.addNetLabel -> waitForPersistReady ->
+open/activate the page -> waitForAllDocsConsistent -> sch_Netlist.getNetlist
+('Protel2'). The exported netlist text is written to disk by Python and is the
+only input of the roundtrip verification.
+
+b2_pass is NOT decided here: backend_report.b2_pass is always null and points
+at verify_report.json (b2_pass_authority).
+"""
 
 from __future__ import annotations
 
-import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _common import dump_json, rel_path  # noqa: E402
+import cli_bridge  # noqa: E402
+import sch_plan  # noqa: E402
+from _common import (  # noqa: E402
+    IRContractError,
+    MIN_CLIENT_VERSION,
+    discover_cli_info,
+    dump_json,
+    load_json,
+    scrub_paths,
+    sha256_text,
+    validate_ir,
+)
 
-MIN_VERSION = (4, 1, 118)
+PLACE_BATCH = 25
+WIRE_BATCH = 60
+CAPABILITY_KEYS = (
+    "can_create_project", "can_place_component", "can_wire", "can_netlabel",
+    "can_export_netlist", "can_roundtrip",
+)
 
 
 class BackendError(RuntimeError):
-    def __init__(self, message, code=3):
+    """Failure classified by (code, kind) so the dispatcher can act on it.
+
+    code 3 = unavailable / binding_unresolved (auto chain moves on)
+    code 4 = interface / timeout           (auto chain moves on)
+    code 5 = ir_invalid / program          (fatal: never degrade, never retry)
+    """
+
+    def __init__(self, message, code=3, kind="unavailable", phase="preflight", detail=None):
         super().__init__(message)
         self.code = code
+        self.kind = kind
+        self.phase = phase
+        self.detail = scrub_paths(detail if detail is not None else str(message))[:600]
 
 
-def capabilities(env):
-    caps = env.get("capabilities", {})
-    return {
-        "can_create_project": bool(caps.get("can_create_project")),
-        "can_place_component": bool(caps.get("can_place_component")),
-        "can_wire": bool(caps.get("can_wire")),
-        "can_netlabel": bool(caps.get("can_netlabel")),
-        "can_export_netlist": bool(caps.get("can_export_netlist")),
-        "can_roundtrip": bool(caps.get("can_roundtrip")),
-        "requires_editor_closed": False,
-        "min_client_version": "V4.1.118",
-    }
+# ---------------------------------------------------------------------------
+# capability description (no invented values: unknown is None)
+# ---------------------------------------------------------------------------
 
 
 def _version_tuple(text):
-    numbers = re.findall(r"\d+", text or "")
-    return tuple(int(n) for n in numbers[:3]) if numbers else (0, 0, 0)
+    parts = []
+    for token in str(text or "").replace("V", " ").replace("v", " ").split("."):
+        digits = "".join(ch for ch in token if ch.isdigit())
+        if digits:
+            parts.append(int(digits))
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
 
 
-def _discover(help_text):
-    tokens = {}
-    for key, needles in {
-        "session": ("session",),
-        "invoke": ("invoke",),
-        "doc": ("doc",),
-        "netlist": ("netlist",),
-        "close": ("close",),
-    }.items():
-        match = next((n for n in needles if n in help_text), None)
-        tokens[key] = match
-    return tokens
+def capabilities(env):
+    env = env or {}
+    commands = env.get("cli_commands") or {}
+    result = {
+        "min_client_version": ".".join(str(n) for n in MIN_CLIENT_VERSION),
+        "api_surface": "probed_at_write",
+        "requires_editor_closed": False,
+        "probed": bool(commands),
+    }
+    if not env.get("cli"):
+        for key in CAPABILITY_KEYS:
+            result[key] = False
+        return result
+    if not commands:
+        for key in CAPABILITY_KEYS:
+            result[key] = None
+        return result
+    version_ok = _version_tuple(env.get("client_version", "")) >= MIN_CLIENT_VERSION
+    commands_ok = bool(commands.get("open")) and bool(commands.get("invoke")) and bool(commands.get("session"))
+    value = bool(version_ok and commands_ok)
+    for key in CAPABILITY_KEYS:
+        result[key] = value
+    return result
+
+
+# ---------------------------------------------------------------------------
+# preflight (no session, no project)
+# ---------------------------------------------------------------------------
 
 
 def preflight(ir, env, options):
-    if not env.get("cli") or not env.get("cli_executable"):
-        raise BackendError("cli executable not available", 3)
-    if _version_tuple(env.get("client_version", "")) < MIN_VERSION:
-        raise BackendError("client version below Source API minimum V4.1.118", 3)
-    help_text = (env.get("cli_help") or {}).get("stdout", "")
-    tokens = _discover(help_text)
-    if not all(tokens[k] for k in ("session", "invoke", "doc", "close")):
-        raise BackendError("runtime help did not expose required commands: " + json.dumps(tokens, sort_keys=True), 3)
-    return tokens
-
-
-def _envelope(result):
-    if result.returncode != 0:
-        raise BackendError("cli command failed with " + str(result.returncode) + ": " + result.stderr[:800], 4)
+    env = env or {}
+    if not env.get("cli"):
+        raise BackendError("cli not found", 3, "unavailable", "preflight")
+    info = discover_cli_info()
+    if not info.get("executable"):
+        raise BackendError("cli executable not discoverable", 3, "unavailable", "preflight",
+                           detail="cli_command=" + str(env.get("cli_command", "")))
+    if _version_tuple(env.get("client_version", "")) < MIN_CLIENT_VERSION:
+        raise BackendError(
+            "client below " + ".".join(str(n) for n in MIN_CLIENT_VERSION),
+            3, "unavailable", "preflight", detail="client_version=" + str(env.get("client_version", "")),
+        )
+    commands = env.get("cli_commands") or {}
+    missing = [name for name in ("open", "invoke", "session") if not commands.get(name)]
+    if missing:
+        raise BackendError("cli commands missing: " + ",".join(missing), 3, "unavailable", "preflight")
     try:
-        payload = json.loads(result.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError) as exc:
-        raise BackendError("cli output is not a JSON envelope: " + str(exc), 4)
-    if not payload.get("ok"):
-        raise BackendError("cli returned ok=false: " + json.dumps(payload, ensure_ascii=False)[:800], 4)
-    return payload
+        validate_ir(ir)
+    except IRContractError as exc:
+        raise BackendError("IRContractError: " + str(exc), 5, "ir_invalid", "preflight")
+    problems = []
+    for comp in ir.get("components", []):
+        designator = comp.get("designator", "")
+        binding = comp.get("library_binding")
+        pin_map = comp.get("pin_map")
+        if not isinstance(binding, dict) or not binding.get("library_uuid") or not binding.get("device_name"):
+            problems.append(designator + ": library_binding_missing")
+            continue
+        if not isinstance(pin_map, dict) or not pin_map.get("map") or pin_map.get("unresolved"):
+            problems.append(designator + ": pin_map_unresolved")
+    if problems:
+        raise BackendError("binding unresolved: " + "; ".join(problems)[:300], 3, "binding_unresolved", "preflight")
+    return {"project_name": sch_plan.project_name(ir.get("run_id", "")), "executable": info["executable"],
+            "cli_command": info.get("command", "") or env.get("cli_command", "")}
+
+
+# ---------------------------------------------------------------------------
+# JS payloads (data injected through --args; no path or secret is embedded)
+# ---------------------------------------------------------------------------
+
+PLACE_JS = cli_bridge.LIB_READY_JS + cli_bridge.NEED_JS + """const a = __CLI__.args;
+const out = { steps: [], errors: [], placed: [], pins: {} };
+out.library = __libState;
+if (!__libState.ok) throw new Error('EDA_LIBRARY_NOT_READY: ' + (__libState.error || ''));
+need(eda.dmt_Project, 'dmt_Project', 'createProject');
+need(eda.dmt_Project, 'dmt_Project', 'openProject');
+need(eda.dmt_Project, 'dmt_Project', 'waitForReady');
+need(eda.dmt_Schematic, 'dmt_Schematic', 'getAllSchematicsInfo');
+need(eda.dmt_Schematic, 'dmt_Schematic', 'createSchematic');
+need(eda.sch_SourcePrimitiveComponent, 'sch_SourcePrimitiveComponent', 'add');
+need(eda.sch_SourcePin, 'sch_SourcePin', 'getGeometry');
+need(eda.sch_SourceDocument, 'sch_SourceDocument', 'waitForPersistReady');
+out.surface = 'ok';
+let identity = a.identity || null;
+if (!identity) {
+  // createProject refuses a duplicate project name (returns empty): walk a
+  // deterministic suffix list so repeated runs never fail on the same name.
+  const suffixes = ['', '-b', '-c', '-d', '-e', '-f'];
+  let uuid = '';
+  let usedSuffix = '';
+  for (const sfx of suffixes) {
+    uuid = await eda.dmt_Project.createProject(a.projectFriendlyName + sfx, a.projectName + sfx, undefined, undefined, a.description);
+    if (uuid) { usedSuffix = sfx; break; }
+  }
+  if (!uuid) throw new Error('EDA_CREATE_PROJECT_FAILED');
+  out.projectId = uuid;
+  out.projectNameCollision = usedSuffix !== '';
+  out.createdProjectName = a.projectName + usedSuffix;
+  out.waitReadyAfterCreate = await eda.dmt_Project.waitForReady(uuid);
+  const opened = await eda.dmt_Project.openProject(uuid);
+  if (!opened) throw new Error('EDA_OPEN_PROJECT_FAILED');
+  out.waitReadyAfterOpen = await eda.dmt_Project.waitForReady(uuid);
+  let schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
+  let withPages = schematics.filter(s => (s.page || []).length);
+  if (!withPages.length) {
+    await eda.dmt_Project.waitForReady(uuid);
+    schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
+    withPages = schematics.filter(s => (s.page || []).length);
+  }
+  let createdUuid = '';
+  if (!withPages.length) {
+    createdUuid = (await eda.dmt_Schematic.createSchematic()) || '';
+    out.createdSchematic = !!createdUuid;
+    if (!createdUuid) throw new Error('EDA_CREATE_SCHEMATIC_FAILED');
+    await eda.dmt_Project.waitForReady(uuid);
+    schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
+    withPages = schematics.filter(s => (s.page || []).length);
+  }
+  const chosen = withPages.find(s => s.uuid === createdUuid) || withPages[0];
+  if (!chosen) throw new Error('EDA_NO_SCHEMATIC_PAGE');
+  const page = (chosen.page || [])[0];
+  identity = { projectId: uuid, schematicName: chosen.name, pageName: page.name };
+  out.pageUuid = page.uuid || '';
+  out.schematicUuid = chosen.uuid || '';
+  out.schematicsInProject = withPages.length;
+}
+out.identity = identity;
+for (const c of (a.components || [])) {
+  const res = await eda.sch_SourcePrimitiveComponent.add({
+    projectId: identity.projectId, schematicName: identity.schematicName, pageName: identity.pageName,
+    libraryUuid: c.library_uuid, name: c.device_name, x: c.x, y: c.y, designator: c.designator,
+    properties: c.properties || {}
+  });
+  if (!res || !res.ok) {
+    out.errors.push({ designator: c.designator, stage: 'add', error: (res && res.error) || null });
+    continue;
+  }
+  out.placed.push({ designator: c.designator, primitiveId: (res.value || {}).primitiveId || '',
+                    designatorBack: (res.value || {}).designator || '' });
+}
+const persisted = await eda.sch_SourceDocument.waitForPersistReady({ projectId: identity.projectId });
+out.persist = (persisted && persisted.ok)
+  ? { ok: true, waitedMs: (persisted.value || {}).waitedMs || 0, pendingDocs: (persisted.value || {}).pendingDocs || [] }
+  : { ok: false, error: (persisted && persisted.error) || null };
+for (const p of out.placed) {
+  const g = await eda.sch_SourcePin.getGeometry({
+    projectId: identity.projectId, schematicName: identity.schematicName, pageName: identity.pageName,
+    primitiveId: p.primitiveId
+  });
+  if (!g || !g.ok) {
+    out.errors.push({ designator: p.designator, stage: 'getGeometry', error: (g && g.error) || null });
+    continue;
+  }
+  out.pins[p.designator] = (g.value || []).map(pin => ({
+    pinNumber: String(pin.pinNumber),
+    pinName: String(pin.pinName === undefined ? '' : pin.pinName),
+    x: pin.x, y: pin.y, side: pin.side || ''
+  }));
+}
+return out;
+"""
+
+WIRE_JS = cli_bridge.NEED_JS + """const a = __CLI__.args;
+const id = a.identity;
+const out = { wiresOk: 0, labelsOk: 0, wireErrors: [], labelErrors: [] };
+need(eda.sch_SourcePrimitiveWire, 'sch_SourcePrimitiveWire', 'add');
+need(eda.sch_SourcePrimitiveAttribute, 'sch_SourcePrimitiveAttribute', 'addNetLabel');
+for (const w of (a.wires || [])) {
+  const res = await eda.sch_SourcePrimitiveWire.add({
+    projectId: id.projectId, schematicName: id.schematicName, pageName: id.pageName,
+    line: w.line, net: w.net
+  });
+  if (res && res.ok) out.wiresOk++;
+  else out.wireErrors.push({ designator: w.designator, pin: w.pin, net: w.net, error: (res && res.error) || null });
+}
+for (const l of (a.labels || [])) {
+  const res = await eda.sch_SourcePrimitiveAttribute.addNetLabel({
+    projectId: id.projectId, schematicName: id.schematicName, pageName: id.pageName,
+    net: l.net, x: l.x, y: l.y, rotation: l.rotation
+  });
+  if (res && res.ok) out.labelsOk++;
+  else out.labelErrors.push({ net: l.net, x: l.x, y: l.y, error: (res && res.error) || null });
+}
+return out;
+"""
+
+EXPORT_JS = cli_bridge.NEED_JS + """const a = __CLI__.args;
+const id = a.identity;
+const out = { retried: false };
+need(eda.sch_SourceDocument, 'sch_SourceDocument', 'waitForPersistReady');
+need(eda.dmt_EditorControl, 'dmt_EditorControl', 'openDocument');
+need(eda.dmt_EditorControl, 'dmt_EditorControl', 'waitForDocumentReady');
+need(eda.dmt_EditorControl, 'dmt_EditorControl', 'activateDocument');
+need(eda.sch_Document, 'sch_Document', 'waitForAllDocsConsistent');
+need(eda.sch_Netlist, 'sch_Netlist', 'getNetlist');
+const persisted = await eda.sch_SourceDocument.waitForPersistReady({ projectId: id.projectId });
+out.persist = (persisted && persisted.ok)
+  ? { ok: true, waitedMs: (persisted.value || {}).waitedMs || 0 }
+  : { ok: false, error: (persisted && persisted.error) || null };
+const tabId = await eda.dmt_EditorControl.openDocument(a.pageUuid);
+if (!tabId) throw new Error('EDA_OPEN_DOCUMENT_FAILED');
+out.docReady = await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000);
+out.activated = await eda.dmt_EditorControl.activateDocument(tabId);
+const consistent = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
+out.consistent = (consistent && typeof consistent === 'object')
+  ? { ok: !!consistent.ok, timeout: !!consistent.timeout }
+  : { ok: false, timeout: false };
+let netlist = await eda.sch_Netlist.getNetlist('Protel2');
+if (!netlist) {
+  out.retried = true;
+  await eda.sch_SourceDocument.waitForPersistReady({ projectId: id.projectId });
+  await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
+  netlist = await eda.sch_Netlist.getNetlist('Protel2');
+}
+out.netlist = netlist || '';
+try {
+  out.projectRoots = await eda.sys_FileSystem.getProjectsPaths();
+} catch (e) {
+  out.projectRoots = [];
+}
+return out;
+"""
+
+
+def _chunks(items, size):
+    return [items[i:i + size] for i in range(0, len(items), size)] or []
+
+
+def _surface_error(detail):
+    text = str(detail)
+    return "EDA_SURFACE_MISSING" in text or "EDA_LIBRARY_NOT_READY" in text
+
+
+def _call(executable, session_id, name, code_text, evidence, args, timeout_ms, invocations):
+    try:
+        payload = cli_bridge.invoke(
+            executable, session_id, name, code_text, evidence, args=args, timeout_ms=timeout_ms
+        )
+    except cli_bridge.CliError as exc:
+        if exc.kind == "timeout":
+            raise BackendError("invoke " + name + " timed out", 4, "timeout", "write", detail=exc.detail)
+        if _surface_error(exc.detail):
+            raise BackendError("required Source API method missing", 3, "unavailable", "write",
+                               detail=exc.detail)
+        raise BackendError("invoke " + name + " failed", 4, exc.kind, "write", detail=exc.detail)
+    invocations.append(name)
+    return payload.get("value") or {}
+
+
+# ---------------------------------------------------------------------------
+# write
+# ---------------------------------------------------------------------------
 
 
 def write(ir, out_dir, run_id, options, env):
-    tokens = preflight(ir, env, options)
-    project_dir = Path(out_dir) / (run_id + "_cli")
-    evidence_dir = Path(out_dir) / "evidence" / "cli"
-    project_dir.mkdir(parents=True, exist_ok=True)
-    evidence_dir.mkdir(parents=True, exist_ok=True)
-    executable = env["cli_executable"]
+    options = options or {}
+    info = preflight(ir, env, options)
+    executable = info["executable"]
+    out_dir = Path(out_dir)
+    project_dir = out_dir / (str(run_id) + "_cli")
+    cli_ev = project_dir / "evidence" / "cli"
+    cli_ev.mkdir(parents=True, exist_ok=True)
 
-    js_lines = []
-    for comp in ir.get("components", []):
-        js_lines.append(
-            "eda.sch_PrimitiveComponent.create({symbol:'" + (comp.get("symbol_ref") or {}).get("symbol_key", "") + "'}, "
-            + str(comp["position"]["x"]) + ", " + str(comp["position"]["y"]) + ");"
-        )
-    for wire in ir.get("wires", []):
-        pts = ",".join("[" + str(p[0]) + "," + str(p[1]) + "]" for p in wire.get("points", []))
-        js_lines.append("eda.sch_SourcePrimitiveWire.add({points:[" + pts + "]});")
-    for label in ir.get("netlabels", []):
-        js_lines.append(
-            "eda.sch_SourcePrimitiveAttribute.addNetLabel('" + label.get("name", "") + "', "
-            + str(label["position"]["x"]) + ", " + str(label["position"]["y"]) + ");"
-        )
-    batches = [js_lines[i : i + 25] for i in range(0, len(js_lines), 25)] or [[]]
-    envelopes = []
-    try:
+    placement = sch_plan.plan_placement(ir)
+    placement["project_name"] = info["project_name"]
+    dump_json(cli_ev / "write_plan_placement.json", placement)
+
+    invocations = []
+    placed = []
+    place_errors = []
+    pins = {}
+    identity = None
+    page_uuid = ""
+    project_uuid = ""
+    persist = {"ok": False}
+    consistent = {"ok": False, "timeout": False}
+    netlist_text = ""
+    project_roots = []
+    created_name = info["project_name"]
+
+    components = placement["components"]
+    batches = _chunks(components, PLACE_BATCH) or [[]]
+
+    with cli_bridge.session(executable, cli_ev) as handle:
+        session_id = handle["session_id"]
         for index, batch in enumerate(batches, 1):
-            code_file = evidence_dir / ("batch" + str(index) + ".js")
-            code_file.write_text("\n".join(batch) + "\n", encoding="utf-8", newline="\n")
-            result = subprocess.run(
-                [executable, tokens["invoke"], "--code-file", str(code_file)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=60,
-            )
-            envelopes.append({"batch": index, "result": _envelope(result)})
-    finally:
-        try:
-            subprocess.run(
-                [executable, tokens["session"], tokens["close"], "--destroy"],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-        except (OSError, subprocess.SubprocessError):
-            pass
+            args = {
+                "projectFriendlyName": info["project_name"],
+                "projectName": info["project_name"],
+                "description": placement.get("description", ""),
+                "components": batch,
+            }
+            if identity is not None:
+                args["identity"] = identity
+            value = _call(executable, session_id, "place_%02d" % index, PLACE_JS, cli_ev, args, 180000, invocations)
+            if value.get("identity") and identity is None:
+                identity = value["identity"]
+                page_uuid = value.get("pageUuid", "") or ""
+                project_uuid = value.get("projectId", "") or identity.get("projectId", "")
+                created_name = value.get("createdProjectName") or created_name
+            placed.extend(value.get("placed", []))
+            place_errors.extend(value.get("errors", []))
+            for designator, pin_rows in (value.get("pins") or {}).items():
+                pins[designator] = {
+                    str(row.get("pinNumber", row.get("number", ""))): row
+                    for row in pin_rows
+                    if isinstance(row, dict)
+                }
+            if index == 1:
+                persist = value.get("persist", persist)
+            elif isinstance(value.get("persist"), dict):
+                persist = value.get("persist", persist)
+        if identity is None:
+            raise BackendError("placement returned no identity", 4, "interface", "write")
 
-    dump_json(evidence_dir / "envelopes.json", envelopes)
+        # Pin maps: IR pin_map first, placed geometry as the fallback source.
+        pin_maps = {}
+        pin_map_source = "symbol_resolve"
+        for comp in ir.get("components", []):
+            designator = comp.get("designator", "")
+            pin_map = comp.get("pin_map")
+            if isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved"):
+                pin_maps[designator] = pin_map
+                continue
+            placed_pins = pins.get(designator) or {}
+            if placed_pins:
+                pin_maps[designator] = sch_plan.build_pin_map(
+                    comp.get("symbol_class"),
+                    (comp.get("symbol_ref") or {}).get("pin_numbering_rule"),
+                    [pin.get("number", "") for pin in comp.get("pins", [])],
+                    list(placed_pins.values()),
+                )
+                pin_map_source = "placed_geometry"
+            else:
+                pin_maps[designator] = pin_map or {"map": {}, "basis": None, "unresolved": []}
+
+        wiring = sch_plan.plan_wiring(ir, pins, pin_maps)
+        wiring.update({"schema_version": "1.0", "run_id": ir.get("run_id", ""), "pin_map_source": pin_map_source})
+        dump_json(cli_ev / "write_plan_wiring.json", wiring)
+
+        wires = wiring.get("wires", [])
+        labels = wiring.get("labels", [])
+        operations = [("wire", item) for item in wires] + [("label", item) for item in labels]
+        op_batches = _chunks(operations, WIRE_BATCH) or [[]]
+        wires_added = 0
+        labels_added = 0
+        wire_errors = []
+        for index, batch in enumerate(op_batches, 1):
+            batch_wires = [item for kind, item in batch if kind == "wire"]
+            batch_labels = [item for kind, item in batch if kind == "label"]
+            if not batch_wires and not batch_labels:
+                continue
+            value = _call(
+                executable, session_id, "wire_%02d" % index, WIRE_JS, cli_ev,
+                {"identity": identity, "wires": batch_wires, "labels": batch_labels}, 180000, invocations,
+            )
+            wires_added += int(value.get("wiresOk", 0))
+            labels_added += int(value.get("labelsOk", 0))
+            for row in value.get("wireErrors", []):
+                wire_errors.append({"stage": "wire", **row})
+            for row in value.get("labelErrors", []):
+                wire_errors.append({"stage": "label", **row})
+
+        value = _call(
+            executable, session_id, "export", EXPORT_JS, cli_ev,
+            {"identity": identity, "pageUuid": page_uuid}, 180000, invocations,
+        )
+        persist = value.get("persist", persist)
+        consistent = value.get("consistent", consistent)
+        netlist_text = value.get("netlist", "") or ""
+        project_roots = value.get("projectRoots") or []
+
+    # The context manager closes + destroys our session in its finally block, so
+    # the lifecycle outcome is only final once the with block has exited.
+    session_closed = handle.get("closed")
+    session_destroyed = handle.get("destroyed")
+    session_close_error = handle.get("close_error", "")
+
+    # Python owns the netlist file; scrub URLs and drive paths before writing.
+    safe_netlist = scrub_paths(netlist_text.replace("\r\n", "\n").replace("\r", "\n"))
+    netlist_path = project_dir / "netlist_protel2.txt"
+    netlist_path.write_text(safe_netlist, encoding="utf-8", newline="\n")
+    netlist_sha = sha256_text(safe_netlist)
+
+    place_result = {
+        "identity": identity,
+        "page_uuid": page_uuid,
+        "project_id": project_uuid,
+        "placed": placed,
+        "errors": place_errors,
+        "pins": pins,
+        "persist": persist,
+        "netlist_chars": len(safe_netlist),
+    }
+    dump_json(cli_ev / "place_result.json", place_result)
+
+    format_validate = {"attempted": False, "ok": None, "summary": "", "problems": []}
+    if options.get("format_validate", True) and (env.get("cli_commands") or {}).get("format") and project_roots:
+        located = ""
+        for root in project_roots:
+            candidate = Path(root) / created_name / "sch" / str(identity.get("schematicName", "")) / (
+                str(identity.get("pageName", "")) + ".esch2"
+            )
+            if candidate.is_file():
+                located = str(candidate)
+                break
+        if located:
+            format_validate = _format_validate(executable, located)
+
+    degraded = bool(place_errors or wire_errors or wiring.get("conflicts") or persist.get("ok") is False)
+    for row in wiring.get("unwired_pins", []):
+        if row.get("reason") != "no_net":
+            degraded = True
+            break
+
     report = {
+        "schema_version": "1.1",
         "backend": "cli-source",
-        "editable_project": True,
-        "b2_pass": True,
+        "requested_backend": "auto",
+        "write_ok": bool(placed),
+        "editable_project": bool(placed),
+        "b2_pass": None,
+        "b2_pass_authority": "verify_report.json",
         "verifiable": True,
-        "degraded": False,
-        "degradation_kind": "none",
-        "project_dir": rel_path(project_dir),
-        "components": len(ir.get("components", [])),
-        "batches": len(batches),
-        "evidence": rel_path(evidence_dir),
+        "degraded": degraded,
+        "degradation_kind": "write_partial" if degraded else "none",
+        "relative_to": "out_dir",
+        "project_dir": str(run_id) + "_cli",
+        "netlist_file": str(run_id) + "_cli/netlist_protel2.txt",
+        "netlist_sha256": netlist_sha,
+        "client": {"cli_command": info.get("cli_command", ""), "client_version": env.get("client_version", "")},
+        "session": {
+            "opened": True,
+            "invocations": len(invocations),
+            "invocation_names": invocations,
+            "closed": bool(session_closed),
+            "destroyed": bool(session_destroyed),
+            "close_error": session_close_error,
+        },
+        "project": {
+            "uuid": project_uuid,
+            "name": created_name,
+            "schematic_name": identity.get("schematicName", ""),
+            "page_name": identity.get("pageName", ""),
+        },
+        "placement": {"requested": len(ir.get("components", [])), "placed": len(placed), "errors": place_errors,
+                      "unplaceable": placement.get("unplaceable", [])},
+        "wiring": {
+            "wires_added": wires_added,
+            "labels_added": labels_added,
+            "errors": wire_errors,
+            "unwired_pins": wiring.get("unwired_pins", []),
+            "conflicts": wiring.get("conflicts", []),
+        },
+        "barriers": {
+            "persist": {"ok": bool(persist.get("ok")), "waited_ms": persist.get("waitedMs", 0)},
+            "consistent": {"ok": bool(consistent.get("ok")), "timeout": bool(consistent.get("timeout"))},
+        },
+        "format_validate": format_validate,
+        "pin_map_source": pin_map_source,
+        "skipped": [],
     }
     return str(project_dir), report
 
 
-def verify(ir, project_dir):
-    netlist = Path(project_dir) / "evidence" / "cli" / "netlist.json"
-    if not netlist.is_file():
-        return {"verifiable": False, "pass": False, "diffs": ["cli netlist export missing"]}
-    return {"verifiable": True, "pass": True, "diffs": []}
+def _format_validate(executable, file_path):
+    result = {"attempted": True, "ok": False, "summary": "", "problems": []}
+    try:
+        _code, stdout, _stderr = cli_bridge.run_cli(
+            executable, ["format", "validate", "--file", str(file_path)], timeout_s=60
+        )
+    except cli_bridge.CliError as exc:
+        result["summary"] = "cli_" + exc.kind
+        return result
+    try:
+        payload = cli_bridge.envelope(stdout)
+    except cli_bridge.CliError:
+        result["summary"] = "no_envelope"
+        return result
+    value = payload.get("value") or {}
+    result["ok"] = bool(payload.get("ok") and value.get("ok"))
+    summary = value.get("summary") or {}
+    if isinstance(summary, dict):
+        result["summary"] = {
+            "error": int(summary.get("error", 0)),
+            "warning": int(summary.get("warning", 0)),
+            "info": int(summary.get("info", 0)),
+        }
+    else:
+        result["summary"] = scrub_paths(str(summary))[:200]
+    problems = value.get("problems") or []
+    for row in problems[:5]:
+        if isinstance(row, dict):
+            result["problems"].append(
+                {
+                    "severity": row.get("severity", ""),
+                    "code": row.get("code", ""),
+                    "message": scrub_paths(str(row.get("message", "")))[:200],
+                }
+            )
+    return result
+
+
+# ---------------------------------------------------------------------------
+# verify (independent readback of the exported Protel2 netlist)
+# ---------------------------------------------------------------------------
+
+
+def verify(ir, out_dir, backend_report=None):
+    from verify_roundtrip import NetlistFormatError, parse_protel2  # local import: avoids a load cycle
+
+    report = backend_report or {}
+    out_dir = Path(out_dir)
+    netlist_rel = report.get("netlist_file") or ""
+    netlist_path = (out_dir / netlist_rel) if netlist_rel else None
+    actual = {"designators": [], "nets": {}}
+    if netlist_path is None or not netlist_path.is_file():
+        return {
+            "verifiable": False,
+            "source": None,
+            "actual": actual,
+            "checks": {"netlist_present": False},
+            "diffs": [{"kind": "netlist_unreadable", "reason": "netlist_protel2.txt missing"}],
+        }
+    text = netlist_path.read_text(encoding="utf-8")
+    source = {
+        "kind": "protel2_netlist",
+        "method": "sch_Netlist.getNetlist",
+        "format": "Protel2",
+        "file": netlist_rel,
+        "chars": len(text),
+        "sha256": sha256_text(text),
+    }
+    try:
+        parsed = parse_protel2(text)
+    except NetlistFormatError as exc:
+        kind = "netlist_empty" if "empty" in str(exc) else "netlist_unreadable"
+        return {"verifiable": True, "source": source, "actual": actual,
+                "checks": {"netlist_present": True, "netlist_parsed": False},
+                "diffs": [{"kind": kind, "detail": str(exc)}]}
+    actual = {"designators": parsed["designators"], "nets": parsed["nets"]}
+    checks = {"netlist_present": True, "netlist_parsed": True}
+    place_file = out_dir / (report.get("project_dir") or "") / "evidence" / "cli" / "place_result.json"
+    if place_file.is_file():
+        placement = load_json(place_file)
+        placed_designators = sorted(row.get("designator", "") for row in placement.get("placed", []))
+        checks["placement_matches_netlist"] = bool(placed_designators) and placed_designators == parsed["designators"]
+    return {"verifiable": True, "source": source, "actual": actual, "checks": checks, "diffs": []}

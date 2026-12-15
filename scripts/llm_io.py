@@ -25,7 +25,7 @@ from _common import (
     fail,
     load_json,
     prefix_class,
-    rel_path,
+    scrub_paths,
     resolve_input,
     resolve_output,
     sha256_text,
@@ -94,6 +94,14 @@ def _slug(text):
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", text or "model")[:60]
 
 
+def _scrubbed(record):
+    """Return a copy of the evidence record with URLs and absolute paths scrubbed."""
+    try:
+        return json.loads(scrub_paths(json.dumps(record, ensure_ascii=False)))
+    except ValueError:
+        return record
+
+
 def _call_model(items, prompt_text, prompt_hash, model, base_url, evidence_dir, run_id):
     api_key = _credential()
     record = {
@@ -111,13 +119,13 @@ def _call_model(items, prompt_text, prompt_hash, model, base_url, evidence_dir, 
     }
     if not api_key:
         target = evidence_dir / (run_id + "_" + _slug(model) + "_raw.json")
-        dump_json(target, record)
+        dump_json(target, _scrubbed(record))
         return {
             "llm_invoked": False,
             "status": "no_credentials",
             "retries": 0,
             "payloads": [],
-            "evidence_file": rel_path(target),
+            "evidence_file": target.name,
             "credential_present": False,
             "model_name": "",
             "model_version": "",
@@ -181,13 +189,13 @@ def _call_model(items, prompt_text, prompt_hash, model, base_url, evidence_dir, 
     record["status"] = "ok" if parsed_ok else "failed"
     record["attempts"] = attempts
     target = evidence_dir / (run_id + "_" + _slug(model) + "_raw.json")
-    dump_json(target, record)
+    dump_json(target, _scrubbed(record))
     return {
         "llm_invoked": True,
         "status": "ok" if parsed_ok else "failed",
         "retries": retries,
         "payloads": payloads,
-        "evidence_file": rel_path(target),
+        "evidence_file": target.name,
         "credential_present": True,
         "model_name": record["response_model"],
         "model_version": record["response_version"],

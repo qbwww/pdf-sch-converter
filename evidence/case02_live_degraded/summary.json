@@ -1,0 +1,69 @@
+{
+  "b2_pass": false,
+  "b2_pass_authority": "verify_report.json",
+  "backend": "none",
+  "case": "case02_led_series",
+  "decision_mode": "auto-first",
+  "degraded": true,
+  "error": {
+    "write_degraded": true,
+    "write_exit_code": 3
+  },
+  "exit_code": 0,
+  "failure_reasons": [
+    "review_not_empty",
+    "roundtrip_not_pass",
+    "degraded"
+  ],
+  "full_auto_pass": false,
+  "golden": {
+    "designators": {
+      "actual": [
+        "C1",
+        "LED1",
+        "R1"
+      ],
+      "expected": [
+        "C1",
+        "LED1",
+        "R1"
+      ],
+      "match": true
+    },
+    "golden_match": true,
+    "nets": {
+      "actual": [
+        "GND",
+        "N2",
+        "VCC"
+      ],
+      "expected": [
+        "GND",
+        "N2",
+        "VCC"
+      ],
+      "match": true
+    },
+    "symbols": {
+      "accuracy": 1.0,
+      "correct": 3,
+      "total": 3
+    }
+  },
+  "hard_fail": false,
+  "human_actions": [],
+  "llm_invoked": false,
+  "requested_backend": "cli-source",
+  "retries": 0,
+  "run_id": "run002",
+  "schema_version": "1.1",
+  "scope_failed_ids": [],
+  "scope_in": true,
+  "verify": {
+    "diffs": 1,
+    "pass": false,
+    "verifiable": false,
+    "write_ok": false
+  },
+  "write_ok": false
+}

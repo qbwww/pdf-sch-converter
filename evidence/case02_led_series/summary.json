@@ -1,5 +1,6 @@
 {
   "b2_pass": false,
+  "b2_pass_authority": "verify_report.json",
   "backend": "standard-json",
   "case": "case02_led_series",
   "decision_mode": "auto-first",
@@ -7,8 +8,8 @@
   "error": {},
   "exit_code": 0,
   "failure_reasons": [
-    "scope_not_in",
     "review_not_empty",
+    "roundtrip_not_pass",
     "degraded"
   ],
   "full_auto_pass": false,
@@ -49,11 +50,17 @@
   "hard_fail": false,
   "human_actions": [],
   "llm_invoked": false,
+  "requested_backend": "standard-json",
   "retries": 0,
   "run_id": "run001",
-  "schema_version": "1.0",
-  "scope_failed_ids": [
-    "D1"
-  ],
-  "scope_in": false
+  "schema_version": "1.1",
+  "scope_failed_ids": [],
+  "scope_in": true,
+  "verify": {
+    "diffs": 1,
+    "pass": false,
+    "verifiable": false,
+    "write_ok": true
+  },
+  "write_ok": true
 }

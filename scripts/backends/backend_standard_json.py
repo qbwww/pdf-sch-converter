@@ -1,19 +1,26 @@
-"""Degraded backend: standard schematic JSON text plus manual import steps."""
+"""Degraded backend: standard schematic JSON text plus manual import steps.
+
+This backend never re-reads its own output and never claims B2: write_ok is
+True (the text file was produced), verifiable is False, and b2_pass is left to
+verify_report.json.
+"""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _common import dump_json, rel_path  # noqa: E402
 
 
 class BackendError(RuntimeError):
-    def __init__(self, message, code=3):
+    def __init__(self, message, code=3, kind="unavailable", phase="preflight", detail=None):
         super().__init__(message)
         self.code = code
+        self.kind = kind
+        self.phase = phase
+        self.detail = detail
 
 
 def capabilities(env):
@@ -55,32 +62,23 @@ def write(ir, out_dir, run_id, options, env):
     target.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
     (project_dir / "IMPORT_STEPS.txt").write_text(
         "Open JLCEDA Pro, choose File > Import > Standard Schematic JSON, select the .sch.json file, then save as .eprj3.\n"
-        "This backend produces importable text only. It does not create an editable project and b2_pass is false.\n",
+        "This backend produces importable text only. It does not create an editable project and is not verifiable.\n",
         encoding="utf-8",
         newline="\n",
     )
     report = {
+        "schema_version": "1.1",
         "backend": "standard-json",
         "editable_project": False,
-        "b2_pass": False,
-        "verifiable": True,
+        "write_ok": True,
+        "b2_pass": None,
+        "b2_pass_authority": "verify_report.json",
+        "verifiable": False,
         "degraded": True,
         "degradation_kind": "backend",
-        "project_dir": rel_path(project_dir),
-        "file": rel_path(target),
+        "relative_to": "out_dir",
+        "project_dir": run_id + "_standard",
+        "file": run_id + "_standard/" + run_id + ".sch.json",
+        "skipped": [],
     }
     return str(project_dir), report
-
-
-def verify(ir, project_dir):
-    files = list(Path(project_dir).glob("*.sch.json"))
-    if not files:
-        return {"verifiable": False, "pass": False, "diffs": ["standard json missing"]}
-    payload = json.loads(files[0].read_text(encoding="utf-8"))
-    shapes = payload.get("shape", [])
-    found = sorted(line.split("~")[1] for line in shapes if line.startswith("COMPONENT~"))
-    expected = sorted(c["designator"] for c in ir.get("components", []))
-    diffs = []
-    if found != expected:
-        diffs.append("designators differ: " + str(found) + " vs " + str(expected))
-    return {"verifiable": True, "pass": not diffs, "diffs": diffs}

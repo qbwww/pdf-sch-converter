@@ -1,5 +1,6 @@
 {
   "b2_pass": false,
+  "b2_pass_authority": "verify_report.json",
   "backend": "standard-json",
   "case": "case02b_prefix_conflict",
   "decision_mode": "auto-first",
@@ -9,6 +10,7 @@
   "failure_reasons": [
     "scope_not_in",
     "review_not_empty",
+    "roundtrip_not_pass",
     "golden_mismatch",
     "degraded"
   ],
@@ -44,12 +46,19 @@
   "hard_fail": false,
   "human_actions": [],
   "llm_invoked": false,
+  "requested_backend": "standard-json",
   "retries": 0,
   "run_id": "run001",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "scope_failed_ids": [
-    "C2",
-    "D1"
+    "C2"
   ],
-  "scope_in": false
+  "scope_in": false,
+  "verify": {
+    "diffs": 1,
+    "pass": false,
+    "verifiable": false,
+    "write_ok": true
+  },
+  "write_ok": true
 }

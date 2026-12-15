@@ -1,0 +1,2 @@
+Open JLCEDA Pro, choose File > Import > Standard Schematic JSON, select the .sch.json file, then save as .eprj3.
+This backend produces importable text only. It does not create an editable project and is not verifiable.

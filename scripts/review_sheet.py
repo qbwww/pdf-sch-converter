@@ -1,14 +1,39 @@
-"""Generate the human review checklist. Empty is valid but never self-certifies."""
+"""Generate the human review checklist. Empty is valid but never self-certifies.
+
+b2_pass is read from verify_report.json only; this script never computes it.
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
-from _common import dump_json, emit, fail, load_json, resolve_input, resolve_output
+from _common import dump_json, emit, load_json, resolve_input, resolve_output
 
 EMPTY_LINE = "本次无待确认项（适用范围全自动）"
 SEVERITY_ORDER = {"high": 0, "med": 1, "low": 2}
+# Skipped backends are graded by failure kind: an IR contract violation or a
+# program error is high, an unresolved binding is med, everything else low.
+SEVERITY_BY_KIND = {
+    "program": "high",
+    "ir_invalid": "high",
+    "binding_unresolved": "med",
+    "unavailable": "low",
+    "interface": "low",
+    "timeout": "low",
+}
+INTERFACE_KINDS = ("interface", "timeout")
+
+
+def _diff_text(diff):
+    if isinstance(diff, dict):
+        kind = str(diff.get("kind", "diff"))
+        detail = {key: value for key, value in diff.items() if key != "kind"}
+        if not detail:
+            return kind
+        return kind + " " + json.dumps(detail, ensure_ascii=False, sort_keys=True)
+    return str(diff)
 
 
 def main():
@@ -27,26 +52,31 @@ def main():
     scope = load_json(resolve_input(args.scope))
 
     items = [dict(row) for row in ir.get("review_items", [])]
+    verifiable = bool(verify.get("verifiable"))
     for index, diff in enumerate(verify.get("diffs", []), 1):
+        kind = diff.get("kind", "diff") if isinstance(diff, dict) else "diff"
         items.append(
             {
-                "id": "rv-roundtrip-" + str(index),
-                "kind": "roundtrip",
-                "ref": "verify",
-                "severity": "high" if verify.get("verifiable") else "low",
-                "reason": str(diff)[:300],
-                "evidence": backend_report.get("backend", ""),
+                "id": "rv-verify-" + str(index),
+                "kind": "verify" if kind != "backend_unverifiable" else "backend",
+                "ref": kind,
+                "severity": "high" if verifiable else "low",
+                "reason": _diff_text(diff)[:300],
+                "evidence": "verify_report.json",
             }
         )
     for skipped in backend_report.get("skipped", []):
+        skipped_kind = str(skipped.get("kind", "") or "")
+        severity = SEVERITY_BY_KIND.get(skipped_kind, "low")
+        prefix = "backend interface failure: " if skipped_kind in INTERFACE_KINDS else "backend unavailable: "
         items.append(
             {
                 "id": "rv-backend-" + str(len(items) + 1),
                 "kind": "backend",
                 "ref": skipped.get("backend", ""),
-                "severity": "low",
-                "reason": "backend unavailable: " + skipped.get("reason", "")[:200],
-                "evidence": "exit=" + str(skipped.get("code", "")),
+                "severity": severity,
+                "reason": prefix + str(skipped.get("reason", ""))[:200],
+                "evidence": "exit=" + str(skipped.get("code", "")) + ", kind=" + skipped_kind,
             }
         )
     for fid in scope.get("failed_ids", []):
@@ -85,14 +115,23 @@ def main():
     dump_json(
         out_dir / "review.json",
         {
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "run_id": args.run_id,
             "items": items,
+            "b2_pass": bool(verify.get("b2_pass")),
+            "b2_pass_authority": "verify_report.json",
+            "verify": {
+                "verifiable": verifiable,
+                "pass": bool(verify.get("pass")),
+                "write_ok": bool(verify.get("write_ok")),
+                "diffs": len(verify.get("diffs", [])),
+            },
             "empty_reason": "scope_in_auto" if not items else "",
             "is_full_auto_evidence": False,
         },
     )
-    emit({"ok": True, "out": str(out_dir), "items": len(items), "empty_reason": "scope_in_auto" if not items else ""})
+    emit({"ok": True, "out": str(out_dir), "items": len(items), "b2_pass": bool(verify.get("b2_pass")),
+          "empty_reason": "scope_in_auto" if not items else ""})
     return 0
 
 

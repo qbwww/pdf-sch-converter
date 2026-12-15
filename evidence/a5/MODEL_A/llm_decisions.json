@@ -46,7 +46,7 @@
   "model_calls": [
     {
       "credential_present": false,
-      "evidence_file": "evidence/a5/MODEL_A/run001_MODEL_A_raw.json",
+      "evidence_file": "run001_MODEL_A_raw.json",
       "model": "",
       "model_response_present": false,
       "model_version": "",

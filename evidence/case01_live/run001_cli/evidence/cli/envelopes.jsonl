@@ -1,0 +1,3 @@
+{"code_file": "place_01.js", "duration_ms": 10024, "error_code": "", "exit_code": 0, "name": "place_01", "ok": true, "session_prefix": "a4e2e81c", "value_chars": 1121}
+{"code_file": "wire_01.js", "duration_ms": 895, "error_code": "", "exit_code": 0, "name": "wire_01", "ok": true, "session_prefix": "a4e2e81c", "value_chars": 66}
+{"code_file": "export.js", "duration_ms": 1715, "error_code": "", "exit_code": 0, "name": "export", "ok": true, "session_prefix": "a4e2e81c", "value_chars": 2295}

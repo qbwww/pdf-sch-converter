@@ -61,15 +61,14 @@
       "status": "pass"
     },
     {
-      "evidence": "cli=False, node=True, validator=False",
+      "evidence": "cli=True, client_version=4.1.128",
       "id": "D1",
-      "status": "fail"
+      "status": "pass"
     }
   ],
   "env": {
-    "cli": false,
-    "client_version": "",
-    "node": true
+    "cli": true,
+    "client_version": "4.1.128"
   },
   "evidence": {
     "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",
@@ -85,18 +84,16 @@
       "resistor": "^\\d+(\\.\\d+)?[kKmMrR]?$"
     }
   },
-  "failed_ids": [
-    "D1"
-  ],
+  "failed_ids": [],
   "file_facts": {
     "corrupt": false,
     "encrypted": false,
     "pages": 1
   },
   "hard_fail": false,
-  "mode": "degraded",
+  "mode": "full_auto",
   "schema_version": "1.0",
-  "scope_in": false,
+  "scope_in": true,
   "scope_version": "v0.2-13",
   "stage": "all"
 }

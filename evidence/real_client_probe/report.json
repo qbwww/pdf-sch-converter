@@ -1,51 +1,74 @@
 {
-  "schema_version": "1.0",
-  "date": "2026-12-15",
+  "cleanup": {
+    "sessions": "every session opened by cli_bridge was closed with session close --destroy (evidence session_events.jsonl)",
+    "user_sessions": "the editor window the user had open in the GUI was never listed, invoked or closed"
+  },
   "client": {
+    "cli_command": "lceda-pro",
+    "cli_in_path": false,
+    "cli_source": "ProgramFiles",
     "installed_version": "4.1.128",
-    "expected_min": "4.1.118",
-    "exe": "C:/Program Files/lceda-pro/lceda-pro.exe",
-    "in_path": false,
-    "mode": "HALF_OFFLINE"
+    "min_required": "4.1.118",
+    "mode": "HALF_OFFLINE",
+    "version_parsed_from": "help_banner (--version is rejected by this client, UNKNOWN_FLAG)"
   },
-  "detection_fix": {
-    "problem": "probe_env.py searched only PATH and parsed version from --version (unsupported: UNKNOWN_FLAG), so cli=false and client_version empty -> cli-source preflight falsely failed",
-    "fix": "shared discover_cli() with install-dir fallback; version parsed from --help banner",
-    "verified": {
-      "cli": true,
-      "client_version": "4.1.128",
-      "cli_executable": "C:/Program Files/lceda-pro/lceda-pro.exe"
-    }
+  "date": "2026-12-15",
+  "evidence": {
+    "live_case01": "evidence/case01_live (placement 2/2, wires 4, labels 4, netlist readback C1+R1 / VCC+GND match, b2_pass true)",
+    "live_degraded_case02": "evidence/case02_live_degraded (330R library_ambiguous, LED1 value_missing, write exit 3, review items present)"
   },
+  "help_commands": [
+    "activate",
+    "open",
+    "stop",
+    "doctor",
+    "session",
+    "session/list",
+    "session/close",
+    "session/abort",
+    "mode",
+    "mode/switch",
+    "mode/query",
+    "invoke",
+    "functions",
+    "doc",
+    "doc/api",
+    "doc/external",
+    "doc/format",
+    "format",
+    "format/validate"
+  ],
+  "measured_quirks": [
+    "the device library index is warming up for 1-3 s after a headless session opens: lib_Device.search throws SYS_ApiError until then, so every library-touching invoke first waits for it (retry up to ~12 s)",
+    "createSchematic() leaves two schematics in the project (a template copy and the new one): the new page is selected by the uuid createSchematic returned",
+    "sch_Netlist.getNetlist returns an empty string until the page is opened, waited for and activated; the export step always opens + activates the page first",
+    "getProjectInfo / getCurrentProjectInfo carry no path field; per-page .esch2 files are located under the roots returned by sys_FileSystem.getProjectsPaths",
+    "createProject refuses a duplicate project name in this client: the backend retries once with a -b suffix and reports the created name (pdf-sch-run001-b)",
+    "dmt_Project.deleteProject returns false inside a headless session, so probe/run projects stay in the user's project folder (listed below, not deleted)",
+    "several search keywords are fuzzy: 10k 0603 1% returns 5 mostly irrelevant devices and only one passes the deterministic filters; 330R 0603 1% returns three 0603 resistors with different symbols (ambiguous by design); 10uF 0603 returns candidates that fail the filters (no_candidates)"
+  ],
+  "probe_projects_left_on_disk": [
+    "projects/pdf-sch-probe1",
+    "projects/pdf-sch-probe2",
+    "projects/pdf-sch-live01",
+    "projects/pdf-sch-live02",
+    "projects/pdf-sch-live03",
+    "projects/pdf-sch-run001",
+    "projects/pdf-sch-run001-b"
+  ],
   "proven_working": [
-    "lceda-pro --help exposes open/invoke/doc/format validate/session/mode",
-    "headless session open -> sessionId; invoke --session --code-file -> JSON envelope with top-level ok",
-    "dmt_Project.createProject + openProject + dmt_Board.createBoard -> real Schematic1/P1 pages on disk",
-    "dmt_Schematic.getAllSchematicsInfo returns real schematic/page structure",
-    "sch_Netlist.getNetlist and sch_SourcePrimitive* APIs exist with runtime doc signatures",
-    "format validate command available for eprj3 source"
+    "open --headless true -> sessionId; invoke --session --code-file [--args JSON] --timeout -> envelope with top-level ok",
+    "dmt_Project.createProject(friendlyName, projectName) + waitForReady + openProject gives a real project on disk",
+    "dmt_Schematic.getAllSchematicsInfo -> schematics with page names and uuids; createSchematic() returns a uuid",
+    "sch_SourcePrimitiveComponent.add({projectId, schematicName, pageName, libraryUuid, name, x, y, designator, properties{Value,Comment}}) returns primitiveId",
+    "sch_SourceDocument.waitForPersistReady -> ok with waitedMs; sch_SourcePin.getGeometry(identity + primitiveId) returns pins with x, y, side, pinNumber, pinName",
+    "sch_SourcePrimitiveWire.add({identity, line, net}) and sch_SourcePrimitiveAttribute.addNetLabel({identity, net, x, y, rotation}) both return ok",
+    "dmt_EditorControl.openDocument(pageUuid) + waitForDocumentReady + activateDocument + sch_Document.waitForAllDocsConsistent({timeoutMs}) then sch_Netlist.getNetlist('Protel2') returns the netlist text",
+    "format validate --file <page>.esch2 returns ok with summary {error, warning, info} and problems",
+    "lib_Device.search(keyword, undefined, undefined, undefined, limit, page) returns devices with name, supplierId, symbolUuid, libraryUuid, footprintName",
+    "lib_Symbol.getGeometry(symbolUuid, libraryUuid) returns pins with pinNumber, pinName, side",
+    "eda.sys_FileSystem.getProjectsPaths() lists the project roots (used only to locate the generated .esch2 for format validate)"
   ],
-  "blocked_for_full_auto_B2_B8": [
-    "backend scripts target invented APIs (eda.sch_PrimitiveComponent.create etc.) not present in 4.1.128",
-    "eprj3-direct writes a made-up .esch2 record format, not the real eprj3 source format",
-    "lib_Device.search returns devices with empty symbol.libraryUuid; lib_Symbol.search returns []; getPersonalLibraryUuid returns null in HALF_OFFLINE -> component placement cannot resolve a real symbol automatically",
-    "sch_Netlist.getNetlist returned empty string on the probe project"
-  ],
-  "pipeline_status_case01": {
-    "scope_in": true,
-    "golden_match": true,
-    "designators": [
-      "C1",
-      "R1"
-    ],
-    "nets": [
-      "GND",
-      "VCC"
-    ],
-    "symbol_accuracy": 1.0,
-    "llm_invoked": false,
-    "write_backend": "failed (list-index bug on first pass; real cause = invented APIs)",
-    "full_auto_pass": false
-  },
-  "honesty": "No fake project or fabricated netlist was produced; B2/B8 remain NOT PASS and are documented as blocked, not disguised."
+  "purpose": "real-client probe for the 0.2.0 cli-source backend (Source API write path + independent readback)",
+  "schema_version": "1.1"
 }

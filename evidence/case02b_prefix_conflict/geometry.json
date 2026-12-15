@@ -1,0 +1,185 @@
+{
+  "components": [
+    {
+      "body_box": [
+        290.0,
+        110.0,
+        350.0,
+        225.0
+      ],
+      "designator": "R1",
+      "id": "c1",
+      "outline_signature": "triangle_bar_2pin",
+      "pin1_dot": false,
+      "pin_count": 2,
+      "pins": [
+        {
+          "number": "1",
+          "position": [
+            270.0,
+            200.0
+          ]
+        },
+        {
+          "number": "2",
+          "position": [
+            370.0,
+            200.0
+          ]
+        }
+      ],
+      "position": [
+        310.24,
+        162.0
+      ],
+      "text_bbox": [
+        304.0,
+        156.0,
+        316.48,
+        168.0
+      ],
+      "value": "10k"
+    }
+  ],
+  "junction_markers": [],
+  "nc_markers": [],
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        155.36,
+        176.0
+      ],
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        513.36,
+        176.0
+      ],
+      "wire": "w2"
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "id": "w1",
+      "length": 120.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          270.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "length": 130.0,
+      "points": [
+        [
+          370.0,
+          200.0
+        ],
+        [
+          500.0,
+          200.0
+        ]
+      ]
+    }
+  ],
+  "text_spans": [
+    {
+      "bbox": [
+        304.0,
+        156.0,
+        316.48,
+        168.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "R1"
+    },
+    {
+      "bbox": [
+        304.0,
+        226.0,
+        322.72,
+        238.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "10k"
+    },
+    {
+      "bbox": [
+        146.0,
+        170.0,
+        164.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        504.0,
+        170.0,
+        522.72,
+        182.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    }
+  ],
+  "units": {
+    "grid": 10,
+    "kind": "sch",
+    "per_unit": "10mil"
+  },
+  "wires": [
+    {
+      "id": "w1",
+      "length": 120.0,
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          270.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "length": 130.0,
+      "points": [
+        [
+          370.0,
+          200.0
+        ],
+        [
+          500.0,
+          200.0
+        ]
+      ]
+    }
+  ]
+}

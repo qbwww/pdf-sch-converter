@@ -30,7 +30,7 @@
   "model_calls": [
     {
       "credential_present": false,
-      "evidence_file": "out/selftest_fixtures/case02b_prefix_conflict/evidence/llm/run001_gpt-4o-mini_raw.json",
+      "evidence_file": "run001_gpt-4o-mini_raw.json",
       "model": "",
       "model_response_present": false,
       "model_version": "",

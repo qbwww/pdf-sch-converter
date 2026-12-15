@@ -1,0 +1,61 @@
+{
+  "errors": [],
+  "identity": {
+    "pageName": "P1",
+    "projectId": "dd22aa225d1e88917772f9543267e1839e49ae2a48874b1a540979c0bfb32024",
+    "schematicName": "Schematic1"
+  },
+  "netlist_chars": 1503,
+  "page_uuid": "6caa789b4ea4b763",
+  "persist": {
+    "ok": true,
+    "waitedMs": 0
+  },
+  "pins": {
+    "C1": {
+      "1": {
+        "pinName": "1",
+        "pinNumber": "1",
+        "side": "right",
+        "x": 120,
+        "y": 200
+      },
+      "2": {
+        "pinName": "2",
+        "pinNumber": "2",
+        "side": "left",
+        "x": 80,
+        "y": 200
+      }
+    },
+    "R1": {
+      "1": {
+        "pinName": "1",
+        "pinNumber": "1",
+        "side": "left",
+        "x": 80,
+        "y": 100
+      },
+      "2": {
+        "pinName": "2",
+        "pinNumber": "2",
+        "side": "right",
+        "x": 120,
+        "y": 100
+      }
+    }
+  },
+  "placed": [
+    {
+      "designator": "R1",
+      "designatorBack": "R1",
+      "primitiveId": "87031a532b26ab4f"
+    },
+    {
+      "designator": "C1",
+      "designatorBack": "C1",
+      "primitiveId": "6084ba1837ab1346"
+    }
+  ],
+  "project_id": "dd22aa225d1e88917772f9543267e1839e49ae2a48874b1a540979c0bfb32024"
+}

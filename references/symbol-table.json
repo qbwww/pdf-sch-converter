@@ -1,6 +1,8 @@
 {
-  "table_version": "1.0",
+  "table_kind": "search_hint_table",
+  "table_version": "1.1",
   "rule_version": "scope-rules-v2",
+  "note": "This table is a search hint table: keyword templates, class filters and pin-name aliases. It no longer claims to be a placeable symbol set. Placeable devices come from real lib_Device.search responses only.",
   "prefix_class_map": {
     "R": "resistor",
     "C": "capacitor",
@@ -21,6 +23,64 @@
     "rect_multipin": "ic",
     "three_terminal": "transistor",
     "socket_multipin": "connector"
+  },
+  "search_package_default": "0603",
+  "search_limit": 5,
+  "search_page": 1,
+  "search_templates": {
+    "resistor": ["{value} {package} 1%", "{value} {package} 5%", "{value} {package}", "{value}"],
+    "capacitor": ["{value} {package}", "{value}"],
+    "inductor": ["{value} {package}", "{value}"],
+    "diode": ["{value} {package}", "{value}"],
+    "led": ["LED {package} {value}", "{value}"],
+    "ic": ["{value}", "{value} {package}"],
+    "transistor": ["{value}", "{value} {package}"],
+    "connector": ["{value}", "{value} {package}"]
+  },
+  "class_filter": {
+    "resistor": {
+      "include": "^R[0-9]{4}\\b|RMC[0-9]{4}|^R[0-9]{4}",
+      "exclude": "ARRAY|RES-ADJ|RES-TH|RES-VC|POT|TRIM|NTC|PTC"
+    },
+    "capacitor": {
+      "include": "^C[0-9]{4}\\b|C0[0-9]{3}|^C[0-9]{4}",
+      "exclude": "CAP-TH|CAP-SMD|CASE-|TANTALUM|电解|钽|FILTER"
+    },
+    "inductor": {
+      "include": "^L[0-9]{4}\\b|^L[0-9]{4}|^IND-[0-9]",
+      "exclude": "ARRAY|IND-TH|FILTER|FERRITE-BEAD-TH"
+    },
+    "diode": {
+      "include": "^(SOD|SMA|SMB|SMC|DO-|LL-|MINIMELF|MELF|SOD-?323)",
+      "exclude": "ARRAY|LED|BRIDGE"
+    },
+    "led": {
+      "include": "^LED",
+      "exclude": "ARRAY|DIGIT|SEG|LED-TH"
+    },
+    "ic": {
+      "include": "^(SOIC|SOP|TSSOP|SSOP|MSOP|DIP|PDIP|CDIP|SO-|QFN|LQFP|TQFP|DFN|SC-?70|SOT-?23-[5-9]|SOT-?223|TO-?220|BGA|LGA)",
+      "exclude": "^(CONN|LED|RES|CAP|IND|HDR|SW-|FUSE|XTAL|CRYSTAL)"
+    },
+    "transistor": {
+      "include": "^(SOT-?23-?3|SOT-?323|TO-?92|TO-?220|SOT-?89|SOT-?223|DFN|SC-?70)",
+      "exclude": "^(RES|CAP|CONN|LED|IND)"
+    },
+    "connector": {
+      "include": "^(CONN|HDR|TYPE-?C|USB|PIN-?HEADER|IDC|SIL-|PH2|XH2)",
+      "exclude": "^(RES|CAP|LED|IND)"
+    }
+  },
+  "pin_name_aliases": {
+    "anode": ["A", "ANODE", "+"],
+    "cathode": ["K", "CATHODE", "-"],
+    "base": ["B", "BASE"],
+    "collector": ["C", "COLLECTOR"],
+    "emitter": ["E", "EMITTER"]
+  },
+  "rule_semantic_roles": {
+    "anode_to_cathode_1_to_2": {"1": "anode", "2": "cathode"},
+    "base_1_collector_2_emitter_3": {"1": "base", "2": "collector", "3": "emitter"}
   },
   "symbols": [
     {

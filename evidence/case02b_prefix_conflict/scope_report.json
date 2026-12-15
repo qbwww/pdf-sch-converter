@@ -61,15 +61,14 @@
       "status": "pass"
     },
     {
-      "evidence": "cli=False, node=True, validator=False",
+      "evidence": "cli=True, client_version=4.1.128",
       "id": "D1",
-      "status": "fail"
+      "status": "pass"
     }
   ],
   "env": {
-    "cli": false,
-    "client_version": "",
-    "node": true
+    "cli": true,
+    "client_version": "4.1.128"
   },
   "evidence": {
     "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",
@@ -86,8 +85,7 @@
     }
   },
   "failed_ids": [
-    "C2",
-    "D1"
+    "C2"
   ],
   "file_facts": {
     "corrupt": false,

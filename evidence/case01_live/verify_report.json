@@ -1,0 +1,80 @@
+{
+  "actual": {
+    "designators": [
+      "C1",
+      "R1"
+    ],
+    "nets": {
+      "GND": [
+        [
+          "C1",
+          "2"
+        ],
+        [
+          "R1",
+          "2"
+        ]
+      ],
+      "VCC": [
+        [
+          "C1",
+          "1"
+        ],
+        [
+          "R1",
+          "1"
+        ]
+      ]
+    }
+  },
+  "b2_pass": true,
+  "backend": "cli-source",
+  "checks": {
+    "format_validate": true,
+    "netlist_parsed": true,
+    "netlist_present": true,
+    "placement_matches_netlist": true
+  },
+  "diffs": [],
+  "expected": {
+    "designators": [
+      "C1",
+      "R1"
+    ],
+    "nets": {
+      "GND": [
+        [
+          "C1",
+          "2"
+        ],
+        [
+          "R1",
+          "2"
+        ]
+      ],
+      "VCC": [
+        [
+          "C1",
+          "1"
+        ],
+        [
+          "R1",
+          "1"
+        ]
+      ]
+    }
+  },
+  "pass": true,
+  "run_id": "run001",
+  "schema_version": "1.1",
+  "source": {
+    "chars": 1503,
+    "file": "run001_cli/netlist_protel2.txt",
+    "format": "Protel2",
+    "kind": "protel2_netlist",
+    "method": "sch_Netlist.getNetlist",
+    "sha256": "f6b452f2ce5d4dddc518871fa5033a955bc340126e1e7cf545c694341904a66a"
+  },
+  "verifiable": true,
+  "write_ok": true
+}

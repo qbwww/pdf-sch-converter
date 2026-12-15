@@ -1,0 +1,128 @@
+{
+  "binding": {
+    "attempted": true,
+    "bound": 1,
+    "cli_command": "lceda-pro",
+    "client_version": "4.1.128",
+    "error": null,
+    "ok": true,
+    "total": 1,
+    "unresolved": []
+  },
+  "client_version": "4.1.128",
+  "degraded": true,
+  "items": [
+    {
+      "chosen_candidate": {
+        "footprintName": "R0603",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+        "supplierId": "C5123581",
+        "symbolUuid": "6263454ff6d242378fb52c1a537b6c0c"
+      },
+      "id": "c1",
+      "library_binding": {
+        "candidates_count": 1,
+        "device_name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+        "footprint": "R0603",
+        "keyword": "10k 0603 1%",
+        "library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+        "selection_basis": "single_winner",
+        "supplier_id": "C5123581",
+        "symbol_uuid": "6263454ff6d242378fb52c1a537b6c0c"
+      },
+      "library_candidates": [
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+          "supplierId": "C5123581",
+          "symbolUuid": "6263454ff6d242378fb52c1a537b6c0c"
+        }
+      ],
+      "needs_review": true,
+      "pdf_pins": [
+        "1",
+        "2"
+      ],
+      "pin_count": 2,
+      "pin_map": {
+        "basis": "number",
+        "map": {
+          "1": "1",
+          "2": "2"
+        },
+        "unresolved": []
+      },
+      "reason": "c2_conflict",
+      "ref": "R1",
+      "search": {
+        "attempted": true,
+        "attempts": [
+          {
+            "kept": 1,
+            "keyword": "10k 0603 1%",
+            "returned": 5
+          }
+        ],
+        "candidates": [
+          {
+            "footprintName": "RES-TH_BD3.0-L9.0-P13.0-D0.6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "AXIAL0.5 10K/1%/0.5W",
+            "supplierId": "C9900018936",
+            "symbolUuid": "a5250c2a74a441c9ac0f636312828a3e"
+          },
+          {
+            "footprintName": "RES-TH_BD3.0-L9.0-P13.0-D0.6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "AXIAL0.5 1K/0.5W/1%",
+            "supplierId": "C9900018938",
+            "symbolUuid": "965b340378e542f8878a3fce54468f5d"
+          },
+          {
+            "footprintName": "RES-ARRAY-SMD_L6.5-W1.5-P0.80",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "16P8/0603*8幸压电阻",
+            "supplierId": "C9900008806",
+            "symbolUuid": "da40fa7977f34a37b9aea93a66deea52"
+          },
+          {
+            "footprintName": "BGA-96_L9.5-W9.5_AMCBGA_PX9210K",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "PX9210K",
+            "supplierId": "C9900095206",
+            "symbolUuid": "177f2c71509d432089f405ec07b006f9"
+          },
+          {
+            "footprintName": "R0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "HoAR0603-1/10W-10KR-0.1%-TCR25",
+            "supplierId": "C5123581",
+            "symbolUuid": "6263454ff6d242378fb52c1a537b6c0c"
+          }
+        ],
+        "keyword": "10k 0603 1%",
+        "returned": 5
+      },
+      "supplier_id": "C5123581",
+      "symbol_class": "resistor",
+      "symbol_ref": {
+        "outline_signature": "rect_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_RESISTOR_2PIN",
+        "table_version": "1.1"
+      },
+      "value": "10k"
+    }
+  ],
+  "mode": "api",
+  "pin_map_source": {
+    "R1": "symbol_resolve"
+  },
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "table_kind": "search_hint_table",
+  "table_version": "1.1"
+}

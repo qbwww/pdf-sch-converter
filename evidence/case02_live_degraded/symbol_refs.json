@@ -1,0 +1,265 @@
+{
+  "binding": {
+    "attempted": true,
+    "bound": 1,
+    "cli_command": "lceda-pro",
+    "client_version": "4.1.128",
+    "error": null,
+    "ok": false,
+    "total": 3,
+    "unresolved": [
+      {
+        "reason": "library_ambiguous",
+        "ref": "R1"
+      },
+      {
+        "reason": "value_missing",
+        "ref": "LED1"
+      }
+    ]
+  },
+  "client_version": "4.1.128",
+  "degraded": true,
+  "items": [
+    {
+      "chosen_candidate": null,
+      "id": "c1",
+      "library_binding": null,
+      "library_candidates": [
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "RNCF0603DTE330R",
+          "supplierId": "C2480805",
+          "symbolUuid": "d14793edd7794e40abf343e491111f52"
+        },
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "AECR0603F330RK9",
+          "supplierId": "C328355",
+          "symbolUuid": "1df24c7932f6477e8d20a5506dd5a6ff"
+        },
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "GR0603F330RT5G00",
+          "supplierId": "C49653542",
+          "symbolUuid": "d890cd38cdcc43f986fa901ecaa83256"
+        }
+      ],
+      "needs_review": true,
+      "pdf_pins": [
+        "1",
+        "2"
+      ],
+      "pin_count": 2,
+      "pin_map": null,
+      "reason": "library_ambiguous",
+      "ref": "R1",
+      "search": {
+        "attempted": true,
+        "attempts": [
+          {
+            "kept": 3,
+            "keyword": "330R 0603 1%",
+            "returned": 5
+          }
+        ],
+        "candidates": [
+          {
+            "footprintName": "RES-TH_BD3.0-L9.0-P13.0-D0.6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "AXIAL0.5 1K/0.5W/1%",
+            "supplierId": "C9900018938",
+            "symbolUuid": "965b340378e542f8878a3fce54468f5d"
+          },
+          {
+            "footprintName": "RES-TH_BD3.0-L9.0-P13.0-D0.6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "AXIAL0.5 10K/1%/0.5W",
+            "supplierId": "C9900018936",
+            "symbolUuid": "a5250c2a74a441c9ac0f636312828a3e"
+          },
+          {
+            "footprintName": "R0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "AECR0603F330RK9",
+            "supplierId": "C328355",
+            "symbolUuid": "1df24c7932f6477e8d20a5506dd5a6ff"
+          },
+          {
+            "footprintName": "R0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "RNCF0603DTE330R",
+            "supplierId": "C2480805",
+            "symbolUuid": "d14793edd7794e40abf343e491111f52"
+          },
+          {
+            "footprintName": "R0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "GR0603F330RT5G00",
+            "supplierId": "C49653542",
+            "symbolUuid": "d890cd38cdcc43f986fa901ecaa83256"
+          }
+        ],
+        "keyword": "330R 0603 1%",
+        "returned": 5
+      },
+      "supplier_id": null,
+      "symbol_class": "resistor",
+      "symbol_ref": {
+        "outline_signature": "rect_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_RESISTOR_2PIN",
+        "table_version": "1.1"
+      },
+      "value": "330R"
+    },
+    {
+      "chosen_candidate": null,
+      "id": "c2",
+      "library_binding": null,
+      "library_candidates": [],
+      "needs_review": true,
+      "pdf_pins": [
+        "1",
+        "2"
+      ],
+      "pin_count": 2,
+      "pin_map": null,
+      "reason": "value_missing",
+      "ref": "LED1",
+      "search": {
+        "attempted": false,
+        "candidates": [],
+        "keyword": "",
+        "note": "value_missing",
+        "returned": 0
+      },
+      "supplier_id": null,
+      "symbol_class": "led",
+      "symbol_ref": {
+        "outline_signature": "triangle_bar_arrows_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "anode_to_cathode_1_to_2",
+        "symbol_key": "SCH_LED_2PIN",
+        "table_version": "1.1"
+      },
+      "value": ""
+    },
+    {
+      "chosen_candidate": {
+        "footprintName": "C0603",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "100nF/0603/50V",
+        "supplierId": "C9900013340",
+        "symbolUuid": "164801f538c94e9b98fe375e2e2404e8"
+      },
+      "id": "c3",
+      "library_binding": {
+        "candidates_count": 1,
+        "device_name": "100nF/0603/50V",
+        "footprint": "C0603",
+        "keyword": "100nF 0603",
+        "library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+        "selection_basis": "single_winner",
+        "supplier_id": "C9900013340",
+        "symbol_uuid": "164801f538c94e9b98fe375e2e2404e8"
+      },
+      "library_candidates": [
+        {
+          "footprintName": "C0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "100nF/0603/50V",
+          "supplierId": "C9900013340",
+          "symbolUuid": "164801f538c94e9b98fe375e2e2404e8"
+        }
+      ],
+      "needs_review": false,
+      "pdf_pins": [
+        "1",
+        "2"
+      ],
+      "pin_count": 2,
+      "pin_map": {
+        "basis": "number",
+        "map": {
+          "1": "1",
+          "2": "2"
+        },
+        "unresolved": []
+      },
+      "reason": "",
+      "ref": "C1",
+      "search": {
+        "attempted": true,
+        "attempts": [
+          {
+            "kept": 1,
+            "keyword": "100nF 0603",
+            "returned": 5
+          }
+        ],
+        "candidates": [
+          {
+            "footprintName": "CAP-TH_L13.0-W6.0-P10.00-D0.6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "MPP104K1000D131206B1015",
+            "supplierId": "C9900014948",
+            "symbolUuid": "a42bb0bdee714b5c9f7ef068bf6187fe"
+          },
+          {
+            "footprintName": "C0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "0603",
+            "supplierId": "C9900021180",
+            "symbolUuid": "de73724519db4061809f0960b7efa1d0"
+          },
+          {
+            "footprintName": "C0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "100nF/0603/50V",
+            "supplierId": "C9900013340",
+            "symbolUuid": "164801f538c94e9b98fe375e2e2404e8"
+          },
+          {
+            "footprintName": "C0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "100nF/25V",
+            "supplierId": "C9900010258",
+            "symbolUuid": "0651de0211c34640be60e70355c07e19"
+          },
+          {
+            "footprintName": "C0603",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "name": "2F01MC104X3M0D0",
+            "supplierId": "C56174830",
+            "symbolUuid": "a6000e401bbf4af788214ca9292ef342"
+          }
+        ],
+        "keyword": "100nF 0603",
+        "returned": 5
+      },
+      "supplier_id": "C9900013340",
+      "symbol_class": "capacitor",
+      "symbol_ref": {
+        "outline_signature": "parallel_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_CAPACITOR_2PIN",
+        "table_version": "1.1"
+      },
+      "value": "100n"
+    }
+  ],
+  "mode": "api",
+  "pin_map_source": {
+    "C1": "symbol_resolve"
+  },
+  "run_id": "run002",
+  "schema_version": "1.0",
+  "table_kind": "search_hint_table",
+  "table_version": "1.1"
+}

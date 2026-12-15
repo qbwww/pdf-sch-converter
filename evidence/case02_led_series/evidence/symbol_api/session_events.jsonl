@@ -1,0 +1,2 @@
+{"duration_ms": 1316, "error_code": "", "exit_code": 0, "headless": true, "name": "open", "ok": true, "path_basename": "", "session_prefix": "97224370", "value_chars": 99}
+{"destroyed": true, "error_code": "", "exit_code": 0, "name": "session_close", "ok": true, "session_prefix": "97224370"}

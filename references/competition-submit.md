@@ -32,4 +32,10 @@ B3 符号准确率的分母是 case01 至 case03 累计元件数，约 8 至 10�
 
 ## 诚实纪律
 
-不把降级结果写成全自动通过；不把 ir-only 说成已生成可编辑工程；不把空校对清单单独当作正确性证明；不编造模型响应、料号或实测结论。未实测项一律标注待实测。
+不把降级结果写成全自动通过；不把 ir-only 或 standard-json 说成已生成可编辑工程；不把 write_ok 当成 b2_pass（b2_pass 只读 verify_report.json）；不把空校对清单单独当作正确性证明；不编造模型响应、料号或实测结论。未实测项一律标注待实测。
+
+## 退出码与证据落点（0.2.0）
+
+退出码 0 成功（含软降级）、2 文件级硬失败、3 后端不可用、4 接口或超时、5 design_ir 字段约定违规或程序异常（fatal，终止自动链）。证据按来源分开：evidence/case01_live 为真机 cli-source 链路（含 <run_id>_cli/netlist_protel2.txt 与 evidence/cli 信封摘要）、evidence/case01_simple_rc 至 case03_ic_decouple 为离线夹具回归、evidence/case02b_prefix_conflict 与 evidence/bad_scope.json 为负向、evidence/a5 为 force-llm 占位记录（未产生真实模型判定）、evidence/real_client_probe 为真机探测结论。证据文件不得出现盘符、安装路径或 URL。
+
+run_case 的 `--collect` 汇总规则：同一案例同时存在真机目录 `<case>_live`（或 `<caseNN>_live`）与离线目录 `<case>` 时取真机目录为主证据，按目录名优选，不按通过与否筛选。selftest 的夹具回归固定 standard-json 并显式 `--offline`（LCEDA_PRO_CLI 指向不存在路径），不打开客户端会话。

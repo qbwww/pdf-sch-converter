@@ -1,32 +1,66 @@
 # 写入后端与运行时发现
 
-四个后端实现同一组方法：capabilities 返回能力字典，preflight 检查前置条件，write 消费 design_ir.json 产出工程与报告，verify 产出回读报告。调度器只依赖接口，新增后端只需在 backends 目录加文件并在此补一行，上游产物零改动。
+三个后端实现同一组方法：capabilities 返回能力字典，preflight 检查前置条件，write 消费 design_ir.json 产出工程与报告。verify 只属于 cli-source（独立回读工程自身导出的网表）；standard-json 与 ir-only 不回读自己写出的文件，一律 verifiable 为 false。调度器只依赖接口，新增后端只需在 backends 目录加文件并在此补一行，上游产物零改动。
 
 ## 能力矩阵
 
-| 后端 | 前置条件 | editable_project | b2_pass | verifiable | 降级标记 |
-|---|---|---:|---:|---:|---|
-| cli-source | 桌面客户端 V4.1.70+，Source API 可用 | true | 由回读结果定 | true | 不可用时退出 3 |
-| eprj3-direct | Node.js 与官方校验器可用，编辑器关闭目标工程 | true | 整份校验通过才 true | true | 校验器缺失退出 3 |
-| standard-json | 无 | false | false | true | degraded 为 true |
-| ir-only | 无 | false | false | false | degraded 为 true |
+| 后端 | 前置条件 | editable_project | verifiable | b2_pass | 降级标记 |
+|---|---|---:|---:|---|---|
+| cli-source | 客户端 4.1.118+，CLI 提供 open/invoke/session，符号库绑定全部唯一解，pin_map 全部可解 | true | true | 由 verify_report.json 定 | 前置不满足退出 3 |
+| standard-json | 无 | false | false | 恒为 false（diffs 记 backend_unverifiable） | degraded 为 true |
+| ir-only | 无 | false | false | 恒为 false（diffs 记 backend_unverifiable） | degraded 为 true |
 
-auto 模式按 cli-source、eprj3-direct、standard-json、ir-only 顺序取第一个 preflight 通过的后端；每跳过一个后端都要在 backend_report.json 里写明原因。指定后端不可用时退出码 3，不自动换后端，也不生成半成品。
+auto 模式按 cli-source、standard-json、ir-only 顺序取第一个写成功的后端；每跳过一个后端都要在 backend_report.json 的 skipped 数组里写明 backend、code、kind、phase、reason。指定后端不可用时退出码 3，不自动换后端，也不生成半成品。
 
-## 互斥协议
+b2_pass 的唯一权威是 verify_report.json：b2_pass = write_ok and verifiable and pass。backend_report.json 的 b2_pass 恒为 null，并带 b2_pass_authority 字段说明权威文件；写阶段只写 write_ok。
 
-CLI 后端在编辑器内通过会话工作；直写后端直接改磁盘文件，编辑器打开同一工程时会双向同步竞态。调度器检测编辑器会话存在时拒绝直写；直写必须显式传入 editor-closed 确认参数，否则 preflight 失败。两条路径永不并发。
+## cli-source 写链路
 
-## 运行时发现
+一次写入只开一个独立 headless 会话（open --headless true），在 try/finally 中保证 session close --session --destroy，绝不触碰用户已打开的会话。调用顺序：
 
-命令名、选项和 API 签名一律通过客户端帮助与文档输出发现，不在脚本中写死。发现流程：先定位可执行文件，读取帮助文本，确认会话、执行、文档与校验相关能力的关键字，再按帮助文本给出的实际参数构造调用。发现失败即退出 3 并保留原始输出，禁止猜测重试。大段脚本用代码文件参数传递，元件按 20 至 25 个分批，结束后销毁会话。
+1. 会话内一次能力探针与落位（invoke#1，元件 ≤25/批）：`typeof eda.xxx.yyy === 'function'` 逐项探测 → dmt_Project.createProject → waitForReady → openProject → waitForReady → dmt_Schematic.getAllSchematicsInfo（仅在工程无图页时才 createSchematic，用其返回的 uuid 匹配选取图页）→ sch_SourcePrimitiveComponent.add（libraryUuid + name + x + y + designator + properties{Value,Comment}）→ sch_SourceDocument.waitForPersistReady → 逐器件 sch_SourcePin.getGeometry。
+2. Python 侧纯函数计划（scripts/sch_plan.py）：plan_placement 把已绑定器件对齐到 10 单位网格并锚定到边距；build_pin_map 建立 PDF 引脚号到库引脚号的映射；plan_wiring 用网标法为每个已连引脚生成 30 单位外伸短线加端点网标。
+3. 会话内一次布线（invoke#2，操作 ≤60/批）：sch_SourcePrimitiveWire.add({line, net}) 与 sch_SourcePrimitiveAttribute.addNetLabel({net, x, y, rotation})。
+4. 会话内一次导出（invoke#3）：waitForPersistReady → dmt_EditorControl.openDocument(pageUuid) → waitForDocumentReady → activateDocument → sch_Document.waitForAllDocsConsistent → sch_Netlist.getNetlist('Protel2')。网表文本由 Python 落盘为 `<out>/<run_id>_cli/netlist_protel2.txt`（脱敏后保存并附 sha256）。
+5. 会话关闭后可选门：cli_commands 含 format 时对落盘的 .esch2 调用 `format validate --file`，结果写进 backend_report.format_validate，失败记为 format_validate_failed。
 
-四种等待屏障用途不同，不可互换：落盘等待、画布与拓扑一致等待、工程树等待、页签文档等待。禁止用固定 sleep 代替屏障。命令返回统一信封，只看顶层 ok 判定成败，原始信封写入证据目录。
+库索引在 headless 会话冷启动后需要 1 至 3 秒就绪，落位与库检索的 JS 统一先等待 lib_Device.search 可用（最多约 12 秒），超时报 EDA_LIBRARY_NOT_READY（按后端不可用处理）。
 
-## 直写格式纪律
+## 运行时发现与版本基线
 
-工程为文件夹格式，源码是逐行日志文档，首行为 DOCHEAD，第二行为 CANVAS，图元 ticket 从 2 起单调递增。使用单一 client 值规避最终一致性规则歧义。行尾为 LF。单位 10 mil，布尔用 1 与 0。单图元校验通过不代表整份文件通过，必须跑整份校验器并以 ok 字段为唯一权威。
+CLI 命令与选项来自 `--help` 解析：probe_env.py 读取 --help 横幅解析版本与 Commands 块，写入 env.json 的 cli_commands；cli_bridge.py 只按 help 列出的实际命令构造调用。发现失败即退出 3，禁止猜测重试。JS 代码以代码文件参数传递（invoke --code-file），--args 传 JSON；命令返回统一信封（ok、value 或 error、logs、durationMs），只看信封顶层 ok 判定成败，信封摘要（名称、代码文件名、session 前缀、ok、退出码、耗时、value 字符数）逐行写入 evidence 目录的 envelopes.jsonl，会话开合写入 session_events.jsonl。
+
+Source API 的**存在性**在运行时探测，**签名**不是运行时发现的，二者都写进证据：
+
+- 存在性：每个用到的 eda.* 方法在调用前用 `typeof obj.fn === 'function'` 探测（cli_bridge.NEED_JS 抛错、SURFACE_SEARCH_JS / SURFACE_GEOMETRY_JS 返回标记），缺失即 EDA_SURFACE_MISSING，按后端不可用归类（退出码 3，kind=unavailable），不落成接口失败 4。覆盖：dmt_Project.createProject / openProject / waitForReady、dmt_Schematic.getAllSchematicsInfo / createSchematic、sch_SourcePrimitiveComponent.add、sch_SourcePin.getGeometry、sch_SourceDocument.waitForPersistReady、sch_SourcePrimitiveWire.add、sch_SourcePrimitiveAttribute.addNetLabel、dmt_EditorControl.openDocument / waitForDocumentReady / activateDocument、sch_Document.waitForAllDocsConsistent、sch_Netlist.getNetlist、lib_Device.search、lib_Symbol.getGeometry。sys_FileSystem.getProjectsPaths 属可选探针，取不到只跳过 format validate。
+- 签名：以客户端 4.1.128 实测固化（下表）。MIN_CLIENT_VERSION = 4.1.118 只约束命令面存在；若目标客户端低于 4.1.128 或方法签名变化，typeof 探针与信封错误会显式失败（退出码 3 或 4），不会静默写错。
+- 工程名由 design_ir.run_id 经 sch_plan.project_name 生成（`pdf-sch-<run_id>`），不使用 write_backend 的 --run-id 参数；该参数只决定输出子目录名（`<run_id>_cli/`）与网表文件在其中的存放路径。工程重名时按 `-b`、`-c`…`-f` 后缀重试，实际名记入 backend_report.project.name。
+
+| 方法 | 实测签名（4.1.128） | 用途 |
+|---|---|---|
+| dmt_Project.createProject | (friendlyName, projectName, undefined, undefined, description) → 工程 uuid；重名返回空 | 建工程 |
+| dmt_Project.openProject | (projectId) → 布尔 | 打开工程 |
+| dmt_Project.waitForReady | (projectId) | 工程就绪屏障 |
+| dmt_Schematic.getAllSchematicsInfo | () → [{uuid, name, page: [{name, uuid}]}] | 选图页 |
+| dmt_Schematic.createSchematic | () → 原理图 uuid | 工程无图页时建页 |
+| sch_SourcePrimitiveComponent.add | ({projectId, schematicName, pageName, libraryUuid, name, x, y, designator, properties: {Value, Comment}}) → {ok, value: {primitiveId, designator}} | 落位（name 为库器件名，不可为空） |
+| sch_SourceDocument.waitForPersistReady | ({projectId}) → {ok, value: {waitedMs, pendingDocs}} | 落盘屏障 |
+| sch_SourcePin.getGeometry | ({projectId, schematicName, pageName, primitiveId}) → [{pinNumber, pinName, x, y, side}] | 引脚坐标唯一来源 |
+| sch_SourcePrimitiveWire.add | ({projectId, schematicName, pageName, line, net}) → {ok} | 外伸短线 |
+| sch_SourcePrimitiveAttribute.addNetLabel | ({projectId, schematicName, pageName, net, x, y, rotation}) → {ok} | 端点网标 |
+| dmt_EditorControl.openDocument | (pageUuid) → tabId | 打开图页 |
+| dmt_EditorControl.waitForDocumentReady | (tabId, 60000) | 文档就绪屏障 |
+| dmt_EditorControl.activateDocument | (tabId) | 激活图页（否则网表无内容） |
+| sch_Document.waitForAllDocsConsistent | ({timeoutMs}) → {ok, timeout} | 文档一致屏障 |
+| sch_Netlist.getNetlist | ('Protel2') → 网表文本 | 独立回读来源 |
+| lib_Device.search | (keyword, undefined, undefined, undefined, limit, page) → [{name, supplierId, symbolUuid, footprintName, libraryUuid}] | 系统库检索 |
+| lib_Symbol.getGeometry | (symbolUuid, libraryUuid) → {pins: [{pinNumber, pinName, side}]} | 库符号引脚 |
+| sys_FileSystem.getProjectsPaths | () → [工程根目录] | 定位 .esch2 做 format validate（可选） |
+
+等待屏障用途不同，不可互换：等待落盘（waitForPersistReady）、文档一致（waitForAllDocsConsistent）、文档就绪（waitForDocumentReady）、工程就绪（waitForReady）。禁止用固定 sleep 代替屏障。
 
 ## 证据与退出码
 
-0 成功；2 输入或文件级硬失败；3 指定后端不可用；4 外部接口失败且重试耗尽。每次后端调用保存命令、退出码、原始输出与关键参数到证据目录，参数中不含任何密钥。standard-json 与 ir-only 也生成报告，明确写出不可编辑与未通过，不冒称完成。
+0 成功（含软降级）；2 输入或文件级硬失败；3 后端不可用（无 CLI、版本不足、命令缺失、符号绑定未解）；4 接口或超时（信封 ok:false 或调用超时）；5 design_ir 违反字段约定或非 BackendError 程序异常，fatal，自动链立即停止。
+
+每次后端调用保存命令摘要、退出码、信封摘要与关键参数到证据目录，参数与证据中不含任何密钥、盘符、安装路径或 URL。standard-json 与 ir-only 也生成报告，明确写出不可编辑、不可回读与未通过，不冒称完成；两者不生成 verify 数据，verify_report.json 由 verify_roundtrip.py 统一写明 verifiable=false 与 backend_unverifiable。

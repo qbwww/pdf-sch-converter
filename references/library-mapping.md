@@ -1,10 +1,10 @@
 # 最小符号表与库查询
 
-本项目只输出可编辑原理图，不需要封装与立创编号。默认路径使用随包自带的符号表，零网络请求、零 BETA 接口调用；只有用户显式指定料号或封装时才查询库，查不到返回空列表并进校对清单。
+本项目只输出可编辑原理图。符号表（references/symbol-table.json）已降为检索提示表：它不再作为料号来源，只提供类别判定、检索关键词模板、类别过滤正则与引脚名别名；真实料号只在 CLI 可用时从系统库检索得到，绑定不唯一就进校对清单，绝不猜。
 
 ## 符号表结构
 
-符号表位于 references 目录下的 symbol-table.json，不计入 Markdown 篇数预算。顶层含 table_version、rule_version、prefix_class_map、outline_class_map、symbols。symbols 每项含 symbol_class、pin_count、symbol_key、symbol_name、pin_geometry_template、pin_numbering_rule、outline_signature。
+符号表位于 references 目录下的 symbol-table.json，不计入 Markdown 篇数预算。顶层含 table_kind（search_hint_table）、table_version、rule_version、search_package_default（0603）、search_limit、search_page、search_templates、class_filter、pin_name_aliases、rule_semantic_roles、prefix_class_map、outline_class_map、symbols。symbols 每项含 symbol_class、pin_count、symbol_key、symbol_name、pin_geometry_template、pin_numbering_rule、outline_signature。
 
 最小覆盖范围：resistor、capacitor、inductor、diode、led 各 2 脚；ic 覆盖 6、8、14、16 脚；transistor 3 脚；connector 覆盖 2、3、4 脚。
 
@@ -18,8 +18,13 @@ R 到 resistor，C 到 capacitor，L 到 inductor，D 到 diode，LED 到 led，
 
 矩形二端为 resistor；平行板为 capacitor；线圈片段为 inductor；三角形加竖线为 diode；二极管加双箭头为 led；多引脚矩形为 ic；三端带基线条为 transistor；插座形为 connector。轮廓签名由几何归一脚本生成，只作为候选信号写入 raw 与 geometry 数据，不在装配阶段当作唯一裁决。
 
-## 库查询纪律
+## 库检索与绑定纪律（--mode api）
 
-仅在 --require-supplier-id 启用时切到 api 模式。查询前必须通过客户端运行时文档发现接口签名，禁止按记忆拼参数。候选结果中的 supplierId、uuid、name、footprint 原样保留，来自真实响应；查询失败返回空列表并把 degraded 设为 true。
+1. 触发条件：env.json 的 cli 为 true 时，run_case 在 --mode table 之后追加 symbol_resolve.py --mode api；退出码 0（全部绑定）、3（CLI 不可用或未绑全）、4（接口失败）都不中断流水线，未绑定项进校对清单并标 degraded。--mode table 仍是默认离线路径，语义不变。
+2. 检索关键词：由 search_templates 按类别生成（如电阻 `{value} {package} 1%`），值 token 由 value_norm 归一（10k、330R、100nF、10uF）；空值或首轮无可接受候选才回落下一个模板。空值直接记 value_missing。
+3. 确定性过滤：候选必须同时满足非空 symbolUuid、非空 libraryUuid、非空 supplierId；通过类别 include/exclude 正则（名称与封装分别匹配）；封装含 package token；名称或封装含值 token；关键词含 package 时名称也须含 package。过滤后按 supplierId、名称排序。
+4. 唯一解才绑定：恰好 1 个候选记 single_winner；多候选但 symbolUuid 唯一记 same_symbol 并取 supplierId 最小；0 个记 library_no_match；多个不同 symbolUuid 记 library_ambiguous。后两者都进校对清单，不写 library_binding。
+5. pin_map：用 lib_Symbol.getGeometry 取库符号引脚名。数量或编号集合相等且非极性类别取编号恒等；diode、led、transistor 只按 pin_name_aliases 与 rule_semantic_roles 做语义名映射（库符号编号可能相反），库引脚名无法对齐时判 pin_unmatched，绝不按左右位置猜极性；解不出属高危项（review high）且该器件不写入工程。
+6. 证据：检索与几何查询各一次 invoke，代码文件与信封摘要写入 --evidence-dir（默认 <out 目录>/symbol_api_evidence，run_case 传 <out>/evidence/symbol_api）。
 
-禁止任何形式的料号编造：脚本不生成占位供应商编号，不把符号名当料号，不把示例值写进生产数据。未选中候选时 chosen_candidate 保持 null，由人工在 EDA 中选择。
+候选结果中的 supplierId、uuid、name、footprint 原样保留，来自真实响应；查询失败返回空绑定并把 degraded 设为 true。禁止任何形式的料号编造：脚本不生成占位供应商编号，不把符号名当料号，不把示例值写进生产数据。未选中候选时 chosen_candidate 保持 null，由人工在 EDA 中选择。

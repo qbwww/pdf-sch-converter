@@ -61,15 +61,14 @@
       "status": "pass"
     },
     {
-      "evidence": "cli=True, node=True, validator=False",
+      "evidence": "cli=True, client_version=4.1.128",
       "id": "D1",
       "status": "pass"
     }
   ],
   "env": {
     "cli": true,
-    "client_version": "4.1.128",
-    "node": true
+    "client_version": "4.1.128"
   },
   "evidence": {
     "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",

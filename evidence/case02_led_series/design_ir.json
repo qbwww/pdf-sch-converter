@@ -1,0 +1,427 @@
+{
+  "all_auto": false,
+  "components": [
+    {
+      "auto_accept_gate": false,
+      "chosen_candidate": null,
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "review",
+      "designator": "R1",
+      "id": "c1",
+      "library_binding": null,
+      "library_candidates": [
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "CRG0603F330R",
+          "supplierId": "C3955875",
+          "symbolUuid": "11a3beca0c5046d599a7500eefdabf62"
+        },
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "CH0603-330RJFW",
+          "supplierId": "C4094064",
+          "symbolUuid": "59b226964b9a417db9e257bca6173f6a"
+        },
+        {
+          "footprintName": "R0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "RC0603JR-07330RP",
+          "supplierId": "C859119",
+          "symbolUuid": "183c9d09c70f40fe98d0e5ac8510d2de"
+        }
+      ],
+      "needs_review": true,
+      "outline_signature": "rect_2pin",
+      "pin_count": 2,
+      "pin_map": null,
+      "pins": [
+        {
+          "number": "1",
+          "position": {
+            "x": 230.0,
+            "y": 200.0
+          }
+        },
+        {
+          "number": "2",
+          "position": {
+            "x": 330.0,
+            "y": 200.0
+          }
+        }
+      ],
+      "position": {
+        "x": 270.24,
+        "y": 162.0
+      },
+      "rotation": 0,
+      "rule_id": "A2+C2",
+      "supplier_id": null,
+      "symbol_class": "resistor",
+      "symbol_ref": {
+        "outline_signature": "rect_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_RESISTOR_2PIN",
+        "table_version": "1.1"
+      },
+      "value": "330R"
+    },
+    {
+      "auto_accept_gate": false,
+      "chosen_candidate": null,
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "review",
+      "designator": "LED1",
+      "id": "c2",
+      "library_binding": null,
+      "library_candidates": [],
+      "needs_review": true,
+      "outline_signature": "triangle_bar_arrows_2pin",
+      "pin_count": 2,
+      "pin_map": null,
+      "pins": [
+        {
+          "number": "1",
+          "position": {
+            "x": 370.0,
+            "y": 200.0
+          }
+        },
+        {
+          "number": "2",
+          "position": {
+            "x": 470.0,
+            "y": 200.0
+          }
+        }
+      ],
+      "position": {
+        "x": 416.48,
+        "y": 162.0
+      },
+      "rotation": 0,
+      "rule_id": "A2+C2",
+      "supplier_id": null,
+      "symbol_class": "led",
+      "symbol_ref": {
+        "outline_signature": "triangle_bar_arrows_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "anode_to_cathode_1_to_2",
+        "symbol_key": "SCH_LED_2PIN",
+        "table_version": "1.1"
+      },
+      "value": ""
+    },
+    {
+      "auto_accept_gate": true,
+      "chosen_candidate": null,
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "decision": "auto",
+      "designator": "C1",
+      "id": "c3",
+      "library_binding": {
+        "candidates_count": 1,
+        "device_name": "100nF/0603/50V",
+        "footprint": "C0603",
+        "keyword": "100nF 0603",
+        "library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+        "selection_basis": "single_winner",
+        "supplier_id": "C9900013340",
+        "symbol_uuid": "164801f538c94e9b98fe375e2e2404e8"
+      },
+      "library_candidates": [
+        {
+          "footprintName": "C0603",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "name": "100nF/0603/50V",
+          "supplierId": "C9900013340",
+          "symbolUuid": "164801f538c94e9b98fe375e2e2404e8"
+        }
+      ],
+      "needs_review": false,
+      "outline_signature": "parallel_2pin",
+      "pin_count": 2,
+      "pin_map": {
+        "basis": "number",
+        "map": {
+          "1": "1",
+          "2": "2"
+        },
+        "unresolved": []
+      },
+      "pins": [
+        {
+          "number": "1",
+          "position": {
+            "x": 230.0,
+            "y": 320.0
+          }
+        },
+        {
+          "number": "2",
+          "position": {
+            "x": 330.0,
+            "y": 320.0
+          }
+        }
+      ],
+      "position": {
+        "x": 270.24,
+        "y": 282.0
+      },
+      "rotation": 0,
+      "rule_id": "A2+C2",
+      "supplier_id": "C9900013340",
+      "symbol_class": "capacitor",
+      "symbol_ref": {
+        "outline_signature": "parallel_2pin",
+        "pin_count": 2,
+        "pin_numbering_rule": "left_to_right_1_to_2",
+        "symbol_key": "SCH_CAPACITOR_2PIN",
+        "table_version": "1.1"
+      },
+      "value": "100n"
+    }
+  ],
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": {
+        "x": 155.36,
+        "y": 176.0
+      },
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": {
+        "x": 533.36,
+        "y": 176.0
+      },
+      "wire": "w3"
+    },
+    {
+      "id": "n3",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": {
+        "x": 155.36,
+        "y": 296.0
+      },
+      "wire": "w4"
+    },
+    {
+      "id": "n4",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": {
+        "x": 473.36,
+        "y": 296.0
+      },
+      "wire": "w5"
+    }
+  ],
+  "nets": [
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "2"
+        },
+        {
+          "component_id": "c2",
+          "pin": "1"
+        }
+      ],
+      "name": "N2",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c2",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c3",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c3",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    }
+  ],
+  "provenance": {
+    "backend": "",
+    "degradation_kind": "none",
+    "degraded": true,
+    "full_auto_pass": false,
+    "human_actions": [],
+    "llm_invoked": false,
+    "llm_status": "not_called",
+    "model_runs": [],
+    "prompt_hash": "2619edc5fbd0402a77cec71f9bc4c03d04fd48a0a1c22f8df63e78dc96806c0a",
+    "retries": 0,
+    "rule_version": "scope-rules-v2"
+  },
+  "review_items": [
+    {
+      "evidence": "symbol_refs.json",
+      "id": "rv1",
+      "kind": "library",
+      "reason": "library_ambiguous",
+      "ref": "R1",
+      "severity": "med"
+    },
+    {
+      "evidence": "symbol_refs.json",
+      "id": "rv2",
+      "kind": "library",
+      "reason": "value_missing",
+      "ref": "LED1",
+      "severity": "med"
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.1",
+  "scope_result": {
+    "checks_ref": "scope_report.json",
+    "failed_ids": [],
+    "mode": "full_auto",
+    "scope_in": true,
+    "scope_version": "v0.2-13"
+  },
+  "source": {
+    "extractor": "see raw.json",
+    "file": "schematic.pdf",
+    "pages": 1
+  },
+  "units": {
+    "kind": "sch",
+    "per_unit": "10mil",
+    "scale": 1.0
+  },
+  "wires": [
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w1",
+      "net": "VCC",
+      "points": [
+        [
+          150.0,
+          200.0
+        ],
+        [
+          230.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w2",
+      "net": "N2",
+      "points": [
+        [
+          330.0,
+          200.0
+        ],
+        [
+          370.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w3",
+      "net": "GND",
+      "points": [
+        [
+          470.0,
+          200.0
+        ],
+        [
+          520.0,
+          200.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w4",
+      "net": "VCC",
+      "points": [
+        [
+          150.0,
+          320.0
+        ],
+        [
+          230.0,
+          320.0
+        ]
+      ]
+    },
+    {
+      "confidence": 1.0,
+      "confidence_source": "rule",
+      "id": "w5",
+      "net": "GND",
+      "points": [
+        [
+          330.0,
+          320.0
+        ],
+        [
+          460.0,
+          320.0
+        ]
+      ]
+    }
+  ]
+}

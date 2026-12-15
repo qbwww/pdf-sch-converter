@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
+import tempfile
 
-from _common import SKILL_DIR, TESTS_DIR, dump_json, emit, fail, load_json, resolve_output
+from _common import SKILL_DIR, TESTS_DIR, dump_json, emit, fail, load_json, resolve_output, scrub_paths
 
 CASES = TESTS_DIR / "cases.json"
 FULL_AUTO_CASES = ["case01_simple_rc", "case02_led_series", "case03_ic_decouple"]
+SCHEMA_VERSION = "1.1"
 
 
 def _script(name):
@@ -19,12 +20,10 @@ def _script(name):
 
 
 def _sanitize(text):
-    for value in (str(SKILL_DIR), str(SKILL_DIR).replace("\\", "\\\\"), sys.executable, sys.executable.replace("\\", "\\\\")):
-        text = text.replace(value, "python" if "python" in value else ".")
-    return text
+    return scrub_paths(text)
 
 
-def _run(command, cwd=SKILL_DIR, env=None, record=None):
+def _run(command, cwd=SKILL_DIR, env=None, record=None, timeout=180):
     result = subprocess.run(
         command,
         cwd=str(cwd),
@@ -33,7 +32,7 @@ def _run(command, cwd=SKILL_DIR, env=None, record=None):
         encoding="utf-8",
         errors="replace",
         env=env,
-        timeout=180,
+        timeout=timeout,
     )
     if record is not None:
         record.append(
@@ -67,7 +66,9 @@ def _compare(ir, golden):
     }
 
 
-def _pipeline(case, config, out_dir, backend, decision_mode, run_id, editor_closed, records):
+def _pipeline(case, config, out_dir, backend, decision_mode, run_id, editor_closed, records, offline=False):
+    """Run every stage. Exit 3 from the write stage is a degradation (continue to
+    verify/review); exit 5 is fatal and stops the chain."""
     python = sys.executable
     pdf = config["pdf"]
     scope_file = "scope_report.json"
@@ -78,7 +79,7 @@ def _pipeline(case, config, out_dir, backend, decision_mode, run_id, editor_clos
     if file_stage.returncode == 2:
         return {"hard_fail": True, "failed_ids": ["file_stage"]}, file_stage.returncode
 
-    steps = [
+    pre_steps = [
         [python, _script("probe_env.py"), "--out", str(out_dir / "env.json")],
         [python, _script("pdf_extract.py"), "--pdf", pdf, "--out", str(out_dir / "raw.json"), "--run-id", run_id],
         [python, _script("geometry_normalize.py"), "--raw", str(out_dir / "raw.json"), "--out", str(out_dir / "geometry.json"), "--run-id", run_id],
@@ -87,10 +88,39 @@ def _pipeline(case, config, out_dir, backend, decision_mode, run_id, editor_clos
             "--geometry", str(out_dir / "geometry.json"), "--env", str(out_dir / "env.json"),
             "--stage", "all", "--out", str(out_dir / scope_file),
         ],
-        [
-            python, _script("symbol_resolve.py"), "--geometry", str(out_dir / "geometry.json"),
-            "--scope", str(out_dir / scope_file), "--out", str(out_dir / "symbol_refs.json"), "--run-id", run_id,
-        ],
+    ]
+    for step in pre_steps:
+        result = _run(step, record=records)
+        if result.returncode != 0:
+            return {"step_failed": step[1], "exit_code": result.returncode}, result.returncode
+
+    env_path = out_dir / "env.json"
+    env = load_json(env_path) if env_path.is_file() else {}
+
+    symbol_table_step = [
+        python, _script("symbol_resolve.py"), "--geometry", str(out_dir / "geometry.json"),
+        "--scope", str(out_dir / scope_file), "--out", str(out_dir / "symbol_refs.json"), "--run-id", run_id,
+    ]
+    symbol_result = _run(symbol_table_step, record=records)
+    if symbol_result.returncode != 0:
+        return {"step_failed": symbol_table_step[1], "exit_code": symbol_result.returncode}, symbol_result.returncode
+
+    # Library binding through the CLI is additive: exit 0 (bound), 3 (cli
+    # unavailable / not bound) and 4 (interface) all leave the pipeline running
+    # with the degraded table result in place.
+    if env.get("cli") is True and not offline:
+        symbol_api_step = [
+            python, _script("symbol_resolve.py"), "--mode", "api",
+            "--geometry", str(out_dir / "geometry.json"), "--scope", str(out_dir / scope_file),
+            "--refs", str(out_dir / "symbol_refs.json"), "--env", str(env_path),
+            "--evidence-dir", str(out_dir / "evidence" / "symbol_api"),
+            "--out", str(out_dir / "symbol_refs.json"), "--run-id", run_id,
+        ]
+        result = _run(symbol_api_step, record=records, timeout=300)
+        if result.returncode not in (0, 3, 4):
+            return {"step_failed": symbol_api_step[1], "exit_code": result.returncode}, result.returncode
+
+    steps = [
         [
             python, _script("net_build.py"), "--geometry", str(out_dir / "geometry.json"),
             "--scope", str(out_dir / scope_file), "--out", str(out_dir / "netlist_candidate.json"), "--run-id", run_id,
@@ -108,32 +138,45 @@ def _pipeline(case, config, out_dir, backend, decision_mode, run_id, editor_clos
             "--out", str(out_dir / "design_ir.json"), "--run-id", run_id,
         ],
     ]
+    for step in steps:
+        result = _run(step, record=records)
+        if result.returncode != 0:
+            return {"step_failed": step[1], "exit_code": result.returncode}, result.returncode
+
     write_command = [
         python, _script("write_backend.py"), "--ir", str(out_dir / "design_ir.json"),
         "--env", str(out_dir / "env.json"), "--backend", backend, "--out", str(out_dir), "--run-id", run_id,
     ]
     if editor_closed:
         write_command.append("--editor-closed")
-    steps.append(write_command)
-    steps.append(
+    write_result = _run(write_command, record=records, timeout=600)
+    write_note = {}
+    if write_result.returncode == 5:
+        return {"step_failed": write_command[1], "exit_code": 5, "fatal": True, "ir_invalid_or_program": True}, 5
+    if write_result.returncode == 3:
+        write_note = {"write_degraded": True, "write_exit_code": 3}
+    elif write_result.returncode != 0:
+        return {"step_failed": write_command[1], "exit_code": write_result.returncode}, write_result.returncode
+
+    tail_steps = [
         [
             python, _script("verify_roundtrip.py"), "--ir", str(out_dir / "design_ir.json"),
             "--backend-report", str(out_dir / "backend_report.json"),
             "--out", str(out_dir / "verify_report.json"), "--run-id", run_id,
-        ]
-    )
-    steps.append(
+        ],
         [
             python, _script("review_sheet.py"), "--ir", str(out_dir / "design_ir.json"),
             "--verify", str(out_dir / "verify_report.json"), "--backend-report", str(out_dir / "backend_report.json"),
             "--scope", str(out_dir / scope_file), "--out", str(out_dir / "review"), "--run-id", run_id,
-        ]
-    )
-    for step in steps:
+        ],
+    ]
+    for step in tail_steps:
         result = _run(step, record=records)
         if result.returncode != 0:
-            return {"step_failed": step[1], "exit_code": result.returncode}, result.returncode
-    return {}, 0
+            note = dict(write_note)
+            note.update({"step_failed": step[1], "exit_code": result.returncode})
+            return note, result.returncode
+    return write_note, 0
 
 
 def _force_llm(config, out_dir, models, run_id, records):
@@ -167,34 +210,50 @@ def _force_llm(config, out_dir, models, run_id, records):
     return {}
 
 
-def _collect(out_dir):
-    results = {}
+def _pick_summaries(out_dir):
+    """One summary per full-auto case. When several directories carry the same
+    case, live evidence (`<case>_live` or the short `<caseNN>_live`, real client
+    write + independent readback) outranks the plain offline `<case>` directory;
+    anything else is ranked by directory name."""
+    chosen = {}
     for summary in sorted(out_dir.glob("*/summary.json")):
         data = load_json(summary)
         case = data.get("case", "")
-        if case in FULL_AUTO_CASES:
-            results[case] = data
+        if case not in FULL_AUTO_CASES:
+            continue
+        name = summary.parent.name
+        live_names = (case + "_live", case.split("_")[0] + "_live")
+        rank = 0 if name in live_names else (1 if name == case else 2)
+        key = (rank, name)
+        if case not in chosen or key < chosen[case][0]:
+            chosen[case] = (key, name, data)
+    return {case: (name, data) for case, (_key, name, data) in chosen.items()}
+
+
+def _collect(out_dir):
+    picked = _pick_summaries(out_dir)
     per_case = {}
     passed = 0
     total_components = 0
     correct_components = 0
     for case in FULL_AUTO_CASES:
-        data = results.get(case, {})
+        dirname, data = picked.get(case, ("", {}))
         full = bool(data.get("full_auto_pass"))
         passed += int(full)
         symbols = data.get("golden", {}).get("symbols", {})
         total_components += int(symbols.get("total", 0))
         correct_components += int(symbols.get("correct", 0))
         per_case[case] = {
-            "evidence_path": "evidence/" + case,
+            "evidence_path": "evidence/" + dirname,
             "full_auto_pass": full,
+            "b2_pass": bool(data.get("b2_pass")),
             "llm_invoked": bool(data.get("llm_invoked")),
             "retries": int(data.get("retries", 0)),
             "human_actions": data.get("human_actions", []),
             "degraded": bool(data.get("degraded")),
         }
     summary = {
-        "schema_version": "1.0",
+        "schema_version": SCHEMA_VERSION,
         "full_auto_success_rate": str(passed) + "/3",
         "per_case": per_case,
         "symbol_accuracy": {
@@ -203,6 +262,7 @@ def _collect(out_dir):
             "accuracy": round(correct_components / total_components, 4) if total_components else 0.0,
             "denominator_note": "case01-case03 cumulative components; n≈8-10 means >=95% requires all correct",
         },
+        "b2_pass_authority": "verify_report.json",
         "definition": "无需人工、无需模型兜底、无需重试即达到人工标注的比例",
     }
     target = dump_json(out_dir / "summary.json", summary)
@@ -219,8 +279,18 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--run-id", default="run001")
     parser.add_argument("--editor-closed", action="store_true")
+    parser.add_argument("--offline", action="store_true",
+                        help="never launch the desktop client: LCEDA_PRO_CLI is pointed at a nonexistent path")
     parser.add_argument("--collect", action="store_true")
     args = parser.parse_args()
+
+    if args.offline:
+        # Authoritative override: the CLI is reported as not found and the
+        # library-binding step is skipped, so no editor session can be opened.
+        os.environ["LCEDA_PRO_CLI"] = os.path.join(
+            tempfile.gettempdir(), "pdf-sch-offline-no-client", "lceda-pro.exe"
+        )
+        os.environ.pop("EASYEDA_PRO_CLI", None)
 
     out_dir = resolve_output(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -239,7 +309,7 @@ def main():
         models = [m for m in args.models.split(",") if m] or ["default-model"]
         error = _force_llm(config, out_dir, models, args.run_id, records)
         summary = {
-            "schema_version": "1.0",
+            "schema_version": SCHEMA_VERSION,
             "case": args.case,
             "run_id": args.run_id,
             "decision_mode": "force-llm",
@@ -251,7 +321,7 @@ def main():
             "error": error,
         }
     else:
-        error, return_code = _pipeline(config["case"] if "case" in config else args.case, config, out_dir, args.backend, args.decision_mode, args.run_id, args.editor_closed, records)
+        error, return_code = _pipeline(config["case"] if "case" in config else args.case, config, out_dir, args.backend, args.decision_mode, args.run_id, args.editor_closed, records, offline=args.offline)
         scope = load_json(out_dir / "scope_report.json") if (out_dir / "scope_report.json").is_file() else {}
         ir = load_json(out_dir / "design_ir.json") if (out_dir / "design_ir.json").is_file() else {}
         review = load_json(out_dir / "review" / "review.json") if (out_dir / "review" / "review.json").is_file() else {"items": []}
@@ -275,17 +345,26 @@ def main():
             failure_reasons.append("model_or_retry")
         full_auto_pass = not failure_reasons and args.case in FULL_AUTO_CASES
         summary = {
-            "schema_version": "1.0",
+            "schema_version": SCHEMA_VERSION,
             "case": args.case,
             "run_id": args.run_id,
             "decision_mode": args.decision_mode,
+            "requested_backend": args.backend,
             "hard_fail": bool(error.get("hard_fail")),
             "error": error,
             "scope_in": bool(scope.get("scope_in")),
             "scope_failed_ids": scope.get("failed_ids", []),
             "golden": comparison,
             "backend": backend_report.get("backend", ""),
-            "b2_pass": bool(backend_report.get("b2_pass")),
+            "write_ok": bool(backend_report.get("write_ok")),
+            "b2_pass": bool(verify.get("b2_pass")),
+            "b2_pass_authority": "verify_report.json",
+            "verify": {
+                "verifiable": bool(verify.get("verifiable")),
+                "pass": bool(verify.get("pass")),
+                "write_ok": bool(verify.get("write_ok")),
+                "diffs": len(verify.get("diffs", [])),
+            },
             "full_auto_pass": full_auto_pass,
             "llm_invoked": bool(llm.get("llm_invoked")),
             "retries": int(llm.get("retries", 0)),

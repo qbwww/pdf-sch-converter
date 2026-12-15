@@ -1,74 +1,80 @@
 [
   {
-    "command": "python scripts/scope_check.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --stage file --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_file.json",
+    "command": "<python> scripts/scope_check.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --stage file --out <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_file.json",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"hard_fail\":false,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\scope_file.json\",\"stage\":\"file\"}"
+    "stdout": "{\"hard_fail\":false,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\scope_file.json\",\"stage\":\"file\"}"
   },
   {
-    "command": "python scripts/probe_env.py --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\env.json",
+    "command": "<python> scripts/probe_env.py --out <skill_dir>\\evidence\\case02b_prefix_conflict\\env.json",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"cli\":false,\"node\":true,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\env.json\",\"validator\":false}"
+    "stdout": "{\"cli\":true,\"cli_command\":\"lceda-pro\",\"client_version\":\"4.1.128\",\"commands\":19,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\env.json\"}"
   },
   {
-    "command": "python scripts/pdf_extract.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\raw.json --run-id run001",
+    "command": "<python> scripts/pdf_extract.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --out <skill_dir>\\evidence\\case02b_prefix_conflict\\raw.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\raw.json\",\"spans\":4,\"vectors\":6}"
+    "stdout": "{\"extractor\":\"stdlib-simple-pdf-v1\",\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\raw.json\",\"spans\":4,\"vectors\":6}"
   },
   {
-    "command": "python scripts/geometry_normalize.py --raw .\\out\\selftest_fixtures\\case02b_prefix_conflict\\raw.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --run-id run001",
+    "command": "<python> scripts/geometry_normalize.py --raw <skill_dir>\\evidence\\case02b_prefix_conflict\\raw.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"components\":1,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\geometry.json\",\"wires\":2}"
+    "stdout": "{\"components\":1,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\geometry.json\",\"wires\":2}"
   },
   {
-    "command": "python scripts/scope_check.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --raw .\\out\\selftest_fixtures\\case02b_prefix_conflict\\raw.json --geometry .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --env .\\out\\selftest_fixtures\\case02b_prefix_conflict\\env.json --stage all --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json",
+    "command": "<python> scripts/scope_check.py --pdf fixtures/case02b_prefix_conflict/schematic.pdf --raw <skill_dir>\\evidence\\case02b_prefix_conflict\\raw.json --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --env <skill_dir>\\evidence\\case02b_prefix_conflict\\env.json --stage all --out <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"failed_ids\":[\"C2\",\"D1\"],\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\scope_report.json\",\"scope_in\":false}"
+    "stdout": "{\"failed_ids\":[\"C2\"],\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\scope_report.json\",\"scope_in\":false}"
   },
   {
-    "command": "python scripts/symbol_resolve.py --geometry .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --scope .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\symbol_refs.json --run-id run001",
+    "command": "<python> scripts/symbol_resolve.py --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\symbol_refs.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"degraded\":true,\"items\":1,\"mode\":\"table\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\symbol_refs.json\"}"
+    "stdout": "{\"degraded\":true,\"items\":1,\"mode\":\"table\",\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\symbol_refs.json\"}"
   },
   {
-    "command": "python scripts/net_build.py --geometry .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --scope .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\netlist_candidate.json --run-id run001",
+    "command": "<python> scripts/symbol_resolve.py --mode api --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --refs <skill_dir>\\evidence\\case02b_prefix_conflict\\symbol_refs.json --env <skill_dir>\\evidence\\case02b_prefix_conflict\\env.json --evidence-dir <skill_dir>\\evidence\\case02b_prefix_conflict\\evidence\\symbol_api --out <skill_dir>\\evidence\\case02b_prefix_conflict\\symbol_refs.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"needs_review\":false,\"nets\":2,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\netlist_candidate.json\"}"
+    "stdout": "{\"bound\":1,\"degraded\":true,\"error\":null,\"mode\":\"api\",\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\symbol_refs.json\",\"total\":1}"
   },
   {
-    "command": "python scripts/llm_io.py --geometry .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --scope .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\llm_decisions.json --evidence-dir .\\out\\selftest_fixtures\\case02b_prefix_conflict\\evidence\\llm --decision-mode auto-first --run-id run001",
+    "command": "<python> scripts/net_build.py --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\netlist_candidate.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"candidate_only\":true,\"decision_mode\":\"auto-first\",\"llm_invoked\":false,\"llm_status\":\"no_credentials\",\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":false}"
+    "stdout": "{\"needs_review\":false,\"nets\":2,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\netlist_candidate.json\"}"
   },
   {
-    "command": "python scripts/ir_build.py --geometry .\\out\\selftest_fixtures\\case02b_prefix_conflict\\geometry.json --scope .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json --symbols .\\out\\selftest_fixtures\\case02b_prefix_conflict\\symbol_refs.json --llm .\\out\\selftest_fixtures\\case02b_prefix_conflict\\llm_decisions.json --netlist .\\out\\selftest_fixtures\\case02b_prefix_conflict\\netlist_candidate.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\design_ir.json --run-id run001",
+    "command": "<python> scripts/llm_io.py --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\llm_decisions.json --evidence-dir <skill_dir>\\evidence\\case02b_prefix_conflict\\evidence\\llm --decision-mode auto-first --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"all_auto\":false,\"components\":1,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\design_ir.json\"}"
+    "stdout": "{\"candidate_only\":true,\"decision_mode\":\"auto-first\",\"llm_invoked\":false,\"llm_status\":\"no_credentials\",\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\llm_decisions.json\",\"retries\":0,\"rule_resolved\":false}"
   },
   {
-    "command": "python scripts/write_backend.py --ir .\\out\\selftest_fixtures\\case02b_prefix_conflict\\design_ir.json --env .\\out\\selftest_fixtures\\case02b_prefix_conflict\\env.json --backend auto --out .\\out\\selftest_fixtures\\case02b_prefix_conflict --run-id run001",
+    "command": "<python> scripts/ir_build.py --geometry <skill_dir>\\evidence\\case02b_prefix_conflict\\geometry.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --symbols <skill_dir>\\evidence\\case02b_prefix_conflict\\symbol_refs.json --llm <skill_dir>\\evidence\\case02b_prefix_conflict\\llm_decisions.json --netlist <skill_dir>\\evidence\\case02b_prefix_conflict\\netlist_candidate.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\design_ir.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"b2_pass\":false,\"backend\":\"standard-json\",\"degraded\":true,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\backend_report.json\",\"skipped\":2}"
+    "stdout": "{\"all_auto\":false,\"components\":1,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\design_ir.json\"}"
   },
   {
-    "command": "python scripts/verify_roundtrip.py --ir .\\out\\selftest_fixtures\\case02b_prefix_conflict\\design_ir.json --backend-report .\\out\\selftest_fixtures\\case02b_prefix_conflict\\backend_report.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\verify_report.json --run-id run001",
+    "command": "<python> scripts/write_backend.py --ir <skill_dir>\\evidence\\case02b_prefix_conflict\\design_ir.json --env <skill_dir>\\evidence\\case02b_prefix_conflict\\env.json --backend standard-json --out <skill_dir>\\evidence\\case02b_prefix_conflict --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"diffs\":0,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\verify_report.json\",\"pass\":true,\"verifiable\":true}"
+    "stdout": "{\"b2_pass_authority\":\"verify_report.json\",\"backend\":\"standard-json\",\"degraded\":true,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\backend_report.json\",\"skipped\":0,\"write_ok\":true}"
   },
   {
-    "command": "python scripts/review_sheet.py --ir .\\out\\selftest_fixtures\\case02b_prefix_conflict\\design_ir.json --verify .\\out\\selftest_fixtures\\case02b_prefix_conflict\\verify_report.json --backend-report .\\out\\selftest_fixtures\\case02b_prefix_conflict\\backend_report.json --scope .\\out\\selftest_fixtures\\case02b_prefix_conflict\\scope_report.json --out .\\out\\selftest_fixtures\\case02b_prefix_conflict\\review --run-id run001",
+    "command": "<python> scripts/verify_roundtrip.py --ir <skill_dir>\\evidence\\case02b_prefix_conflict\\design_ir.json --backend-report <skill_dir>\\evidence\\case02b_prefix_conflict\\backend_report.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\verify_report.json --run-id run001",
     "exit_code": 0,
     "stderr": "",
-    "stdout": "{\"empty_reason\":\"\",\"items\":5,\"ok\":true,\"out\":\".\\\\out\\\\selftest_fixtures\\\\case02b_prefix_conflict\\\\review\"}"
+    "stdout": "{\"b2_pass\":false,\"diffs\":1,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\verify_report.json\",\"pass\":false,\"verifiable\":false}"
+  },
+  {
+    "command": "<python> scripts/review_sheet.py --ir <skill_dir>\\evidence\\case02b_prefix_conflict\\design_ir.json --verify <skill_dir>\\evidence\\case02b_prefix_conflict\\verify_report.json --backend-report <skill_dir>\\evidence\\case02b_prefix_conflict\\backend_report.json --scope <skill_dir>\\evidence\\case02b_prefix_conflict\\scope_report.json --out <skill_dir>\\evidence\\case02b_prefix_conflict\\review --run-id run001",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "{\"b2_pass\":false,\"empty_reason\":\"\",\"items\":3,\"ok\":true,\"out\":\"<skill_dir>\\\\evidence\\\\case02b_prefix_conflict\\\\review\"}"
   }
 ]

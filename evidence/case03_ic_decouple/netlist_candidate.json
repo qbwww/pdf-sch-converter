@@ -1,0 +1,285 @@
+{
+  "needs_review": false,
+  "netlabels": [
+    {
+      "id": "n1",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        179.36,
+        129.0
+      ],
+      "wire": "w1"
+    },
+    {
+      "id": "n2",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        179.36,
+        279.0
+      ],
+      "wire": "w5"
+    },
+    {
+      "id": "n3",
+      "kind": "netlabel",
+      "name": "OUT1",
+      "position": [
+        517.48,
+        140.0
+      ],
+      "wire": "w7"
+    },
+    {
+      "id": "n4",
+      "kind": "netlabel",
+      "name": "OUT2",
+      "position": [
+        517.48,
+        180.0
+      ],
+      "wire": "w8"
+    },
+    {
+      "id": "n5",
+      "kind": "netlabel",
+      "name": "OUT3",
+      "position": [
+        517.48,
+        220.0
+      ],
+      "wire": "w9"
+    },
+    {
+      "id": "n6",
+      "kind": "netlabel",
+      "name": "OUT4",
+      "position": [
+        517.48,
+        260.0
+      ],
+      "wire": "w10"
+    },
+    {
+      "id": "n7",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        405.36,
+        306.0
+      ],
+      "wire": "w11"
+    },
+    {
+      "id": "n8",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        573.36,
+        306.0
+      ],
+      "wire": "w12"
+    },
+    {
+      "id": "n9",
+      "kind": "netlabel",
+      "name": "VCC",
+      "position": [
+        165.36,
+        326.0
+      ],
+      "wire": "w13"
+    },
+    {
+      "id": "n10",
+      "kind": "netlabel",
+      "name": "GND",
+      "position": [
+        353.36,
+        326.0
+      ],
+      "wire": "w14"
+    }
+  ],
+  "nets": [
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "8"
+        }
+      ],
+      "name": "OUT4",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c2",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c2",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c3",
+          "pin": "1"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c3",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "3"
+        },
+        {
+          "component_id": "c1",
+          "pin": "4"
+        }
+      ],
+      "name": "VCC",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "1"
+        },
+        {
+          "component_id": "c1",
+          "pin": "2"
+        }
+      ],
+      "name": "GND",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "5"
+        }
+      ],
+      "name": "OUT1",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "6"
+        }
+      ],
+      "name": "OUT2",
+      "needs_review": false
+    },
+    {
+      "decision": "auto",
+      "members": [
+        {
+          "component_id": "c1",
+          "pin": "7"
+        }
+      ],
+      "name": "OUT3",
+      "needs_review": false
+    }
+  ],
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "wire_nets": [
+    {
+      "id": "w1",
+      "net": "VCC"
+    },
+    {
+      "id": "w2",
+      "net": "VCC"
+    },
+    {
+      "id": "w3",
+      "net": "VCC"
+    },
+    {
+      "id": "w4",
+      "net": "GND"
+    },
+    {
+      "id": "w5",
+      "net": "GND"
+    },
+    {
+      "id": "w6",
+      "net": "GND"
+    },
+    {
+      "id": "w7",
+      "net": "OUT1"
+    },
+    {
+      "id": "w8",
+      "net": "OUT2"
+    },
+    {
+      "id": "w9",
+      "net": "OUT3"
+    },
+    {
+      "id": "w10",
+      "net": "OUT4"
+    },
+    {
+      "id": "w11",
+      "net": "VCC"
+    },
+    {
+      "id": "w12",
+      "net": "GND"
+    },
+    {
+      "id": "w13",
+      "net": "VCC"
+    },
+    {
+      "id": "w14",
+      "net": "GND"
+    }
+  ]
+}

@@ -1,15 +1,84 @@
 {
-  "b2_pass": false,
-  "backend": "none",
-  "degradation_kind": "backend",
-  "degraded": true,
-  "editable_project": false,
-  "skipped": [
-    {
-      "backend": "cli-source",
-      "code": 3,
-      "reason": "list indices must be integers or slices, not str"
+  "b2_pass": null,
+  "b2_pass_authority": "verify_report.json",
+  "backend": "cli-source",
+  "barriers": {
+    "consistent": {
+      "ok": true,
+      "timeout": false
+    },
+    "persist": {
+      "ok": true,
+      "waited_ms": 0
     }
-  ],
-  "verifiable": false
+  },
+  "client": {
+    "cli_command": "lceda-pro",
+    "client_version": "4.1.128"
+  },
+  "degradation_kind": "none",
+  "degraded": false,
+  "editable_project": true,
+  "format_validate": {
+    "attempted": true,
+    "ok": true,
+    "problems": [
+      {
+        "code": "COMPANION_MISSING",
+        "message": "SCH_PAGE 文档段缺少 CANVAS",
+        "severity": "warning"
+      },
+      {
+        "code": "REF_UNVERIFIABLE",
+        "message": "META.schematic=\"4199ebb135e4716f\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+        "severity": "info"
+      }
+    ],
+    "summary": {
+      "error": 0,
+      "info": 1,
+      "warning": 1
+    }
+  },
+  "netlist_file": "run001_cli/netlist_protel2.txt",
+  "netlist_sha256": "f6b452f2ce5d4dddc518871fa5033a955bc340126e1e7cf545c694341904a66a",
+  "pin_map_source": "symbol_resolve",
+  "placement": {
+    "errors": [],
+    "placed": 2,
+    "requested": 2,
+    "unplaceable": []
+  },
+  "project": {
+    "name": "pdf-sch-run001-c",
+    "page_name": "P1",
+    "schematic_name": "Schematic1",
+    "uuid": "dd22aa225d1e88917772f9543267e1839e49ae2a48874b1a540979c0bfb32024"
+  },
+  "project_dir": "run001_cli",
+  "relative_to": "out_dir",
+  "requested_backend": "cli-source",
+  "schema_version": "1.1",
+  "session": {
+    "close_error": "",
+    "closed": true,
+    "destroyed": true,
+    "invocation_names": [
+      "place_01",
+      "wire_01",
+      "export"
+    ],
+    "invocations": 3,
+    "opened": true
+  },
+  "skipped": [],
+  "verifiable": true,
+  "wiring": {
+    "conflicts": [],
+    "errors": [],
+    "labels_added": 4,
+    "unwired_pins": [],
+    "wires_added": 4
+  },
+  "write_ok": true
 }

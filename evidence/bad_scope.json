@@ -67,8 +67,7 @@
     }
   ],
   "env": {
-    "cli": false,
-    "node": false
+    "cli": false
   },
   "evidence": {
     "designator_pattern": "^(LED|J|P|[RCUDLQ])\\d+$",

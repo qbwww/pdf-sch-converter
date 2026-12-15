@@ -1,0 +1,743 @@
+{
+  "encrypted": false,
+  "extractor": "stdlib-simple-pdf-v1",
+  "file_checks": {
+    "corrupt": false,
+    "encrypted": false,
+    "eof_ok": true,
+    "exists": true,
+    "file": "schematic.pdf",
+    "header_ok": true,
+    "image_only": false,
+    "image_operators": 0,
+    "media_box": [
+      0.0,
+      0.0,
+      600.0,
+      400.0
+    ],
+    "pages": 1,
+    "text_operators": 30,
+    "vector_operators": 94
+  },
+  "image_only": false,
+  "pages": 1,
+  "run_id": "run001",
+  "schema_version": "1.0",
+  "source": {
+    "file": "schematic.pdf",
+    "pages": 1
+  },
+  "text_spans": [
+    {
+      "bbox": [
+        310.0,
+        88.0,
+        322.48,
+        100.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "U1"
+    },
+    {
+      "bbox": [
+        170.0,
+        123.0,
+        188.72,
+        135.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        170.0,
+        273.0,
+        188.72,
+        285.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    },
+    {
+      "bbox": [
+        505.0,
+        134.0,
+        529.96,
+        146.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "OUT1"
+    },
+    {
+      "bbox": [
+        505.0,
+        174.0,
+        529.96,
+        186.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "OUT2"
+    },
+    {
+      "bbox": [
+        505.0,
+        214.0,
+        529.96,
+        226.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "OUT3"
+    },
+    {
+      "bbox": [
+        505.0,
+        254.0,
+        529.96,
+        266.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "OUT4"
+    },
+    {
+      "bbox": [
+        464.0,
+        286.0,
+        476.48,
+        298.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "C1"
+    },
+    {
+      "bbox": [
+        464.0,
+        356.0,
+        488.96,
+        368.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "100n"
+    },
+    {
+      "bbox": [
+        396.0,
+        300.0,
+        414.72,
+        312.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        564.0,
+        300.0,
+        582.72,
+        312.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    },
+    {
+      "bbox": [
+        234.0,
+        306.0,
+        246.48,
+        318.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "C2"
+    },
+    {
+      "bbox": [
+        234.0,
+        376.0,
+        252.72,
+        388.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "10u"
+    },
+    {
+      "bbox": [
+        156.0,
+        320.0,
+        174.72,
+        332.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "VCC"
+    },
+    {
+      "bbox": [
+        344.0,
+        320.0,
+        362.72,
+        332.0
+      ],
+      "font": "Helvetica",
+      "page": 1,
+      "size": 12.0,
+      "text": "GND"
+    }
+  ],
+  "vector_paths": [
+    {
+      "closed": true,
+      "filled": false,
+      "kind": "rect",
+      "page": 1,
+      "points": [
+        [
+          280.0,
+          280.0
+        ],
+        [
+          380.0,
+          280.0
+        ],
+        [
+          380.0,
+          120.0
+        ],
+        [
+          280.0,
+          120.0
+        ]
+      ]
+    },
+    {
+      "closed": true,
+      "filled": false,
+      "kind": "dot",
+      "page": 1,
+      "points": [
+        [
+          278.0,
+          122.0
+        ],
+        [
+          282.0,
+          122.0
+        ],
+        [
+          282.0,
+          118.0
+        ],
+        [
+          278.0,
+          118.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          150.0
+        ],
+        [
+          280.0,
+          150.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          380.0,
+          150.0
+        ],
+        [
+          400.0,
+          150.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          190.0
+        ],
+        [
+          280.0,
+          190.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          380.0,
+          190.0
+        ],
+        [
+          400.0,
+          190.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          230.0
+        ],
+        [
+          280.0,
+          230.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          380.0,
+          230.0
+        ],
+        [
+          400.0,
+          230.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          260.0,
+          270.0
+        ],
+        [
+          280.0,
+          270.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          380.0,
+          270.0
+        ],
+        [
+          400.0,
+          270.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          150.0
+        ],
+        [
+          260.0,
+          150.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          190.0
+        ],
+        [
+          260.0,
+          190.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          150.0
+        ],
+        [
+          180.0,
+          190.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          230.0
+        ],
+        [
+          260.0,
+          230.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          270.0
+        ],
+        [
+          260.0,
+          270.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          180.0,
+          230.0
+        ],
+        [
+          180.0,
+          270.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          400.0,
+          150.0
+        ],
+        [
+          500.0,
+          150.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          400.0,
+          190.0
+        ],
+        [
+          500.0,
+          190.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          400.0,
+          230.0
+        ],
+        [
+          500.0,
+          230.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          400.0,
+          270.0
+        ],
+        [
+          500.0,
+          270.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          450.0,
+          305.0
+        ],
+        [
+          450.0,
+          355.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          510.0,
+          305.0
+        ],
+        [
+          510.0,
+          355.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          430.0,
+          330.0
+        ],
+        [
+          450.0,
+          330.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          510.0,
+          330.0
+        ],
+        [
+          530.0,
+          330.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          400.0,
+          330.0
+        ],
+        [
+          430.0,
+          330.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          530.0,
+          330.0
+        ],
+        [
+          560.0,
+          330.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          220.0,
+          325.0
+        ],
+        [
+          220.0,
+          375.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          280.0,
+          325.0
+        ],
+        [
+          280.0,
+          375.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          200.0,
+          350.0
+        ],
+        [
+          220.0,
+          350.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          280.0,
+          350.0
+        ],
+        [
+          300.0,
+          350.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          160.0,
+          350.0
+        ],
+        [
+          200.0,
+          350.0
+        ]
+      ]
+    },
+    {
+      "closed": false,
+      "filled": false,
+      "kind": "segment",
+      "page": 1,
+      "points": [
+        [
+          300.0,
+          350.0
+        ],
+        [
+          340.0,
+          350.0
+        ]
+      ]
+    }
+  ]
+}

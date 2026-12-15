@@ -7,6 +7,7 @@ import sys
 
 from _common import (
     RULE_VERSION,
+    IRContractError,
     dump_json,
     emit,
     fail,
@@ -14,6 +15,7 @@ from _common import (
     prefix_class,
     resolve_input,
     resolve_output,
+    validate_ir,
 )
 
 SEVERITY = {
@@ -58,9 +60,11 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
                 "auto_accept_gate": gate,
                 "needs_review": needs_review,
                 "symbol_ref": symbol.get("symbol_ref"),
+                "library_binding": symbol.get("library_binding"),
+                "pin_map": symbol.get("pin_map"),
                 "library_candidates": symbol.get("library_candidates", []),
                 "chosen_candidate": None,
-                "supplier_id": None,
+                "supplier_id": (symbol.get("library_binding") or {}).get("supplier_id"),
                 "position": {"x": comp.get("position", [0, 0])[0], "y": comp.get("position", [0, 0])[1]},
                 "rotation": 0,
                 "pins": [
@@ -102,14 +106,21 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
 
     for row in symbols.get("items", []):
         if row.get("needs_review") and not any(item["ref"] == row.get("ref") for item in review_items):
+            reason = row.get("reason", "symbol not resolved")
+            if "pin_map_unresolved" in reason or "pin_unmatched" in reason:
+                severity = "high"
+            elif reason == "supplier_id_requested":
+                severity = "low"
+            else:
+                severity = "med"
             review_items.append(
                 {
                     "id": "rv" + str(next_id),
                     "kind": "library",
                     "ref": row.get("ref", ""),
-                    "severity": "low" if row.get("reason") == "supplier_id_requested" else "med",
-                    "reason": row.get("reason", "symbol not resolved"),
-                    "evidence": "symbol-table",
+                    "severity": severity,
+                    "reason": reason,
+                    "evidence": "symbol_refs.json",
                 }
             )
             next_id += 1
@@ -140,6 +151,21 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
             }
         )
 
+    # geometry layer uses [x, y]; the IR layer is the only place that converts to
+    # {"x": n, "y": n} (single coordinate shape, asserted by validate_ir).
+    netlabels = []
+    for label in geometry.get("netlabels", []):
+        position = label.get("position") or [0, 0]
+        netlabels.append(
+            {
+                "id": label.get("id", ""),
+                "kind": label.get("kind", "netlabel"),
+                "name": label.get("name", ""),
+                "position": {"x": position[0], "y": position[1]},
+                "wire": label.get("wire", ""),
+            }
+        )
+
     non_env_failures = [fid for fid in failed_ids if fid != "D1"]
     if non_env_failures:
         degradation_kind = "model" if llm.get("llm_invoked") else "scope"
@@ -157,7 +183,7 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         and all(comp["auto_accept_gate"] for comp in components)
     )
 
-    return {
+    ir = {
         "schema_version": "1.1",
         "run_id": run_id,
         "source": {"file": "schematic.pdf", "pages": 1, "extractor": "see raw.json"},
@@ -171,7 +197,7 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         },
         "components": components,
         "wires": wires,
-        "netlabels": geometry.get("netlabels", []),
+        "netlabels": netlabels,
         "nets": netlist.get("nets", []),
         "review_items": review_items,
         "all_auto": all_auto,
@@ -189,6 +215,8 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
             "full_auto_pass": False,
         },
     }
+    validate_ir(ir)
+    return ir
 
 
 def main():
@@ -208,7 +236,10 @@ def main():
             data.append(load_json(resolve_input(path)))
         except (OSError, ValueError) as exc:
             fail("cannot read input " + path + ": " + str(exc), 3)
-    result = build(*data, args.run_id)
+    try:
+        result = build(*data, args.run_id)
+    except IRContractError as exc:
+        fail("IRContractError: " + str(exc), 5, {"kind": "ir_invalid"})
     target = dump_json(resolve_output(args.out), result)
     emit({"ok": True, "out": str(target), "components": len(result["components"]), "all_auto": result["all_auto"]})
     return 0

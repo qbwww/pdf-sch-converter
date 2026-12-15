@@ -1,0 +1,23 @@
+{
+  "head": {
+    "docType": "SCH"
+  },
+  "shape": [
+    "COMPONENT~R1~SCH_RESISTOR_2PIN",
+    "PIN~R1~1",
+    "PIN~R1~2",
+    "COMPONENT~C1~SCH_CAPACITOR_2PIN",
+    "PIN~C1~1",
+    "PIN~C1~2",
+    "WIRE~VCC~150.0,200.0,260.0,200.0",
+    "WIRE~GND~360.0,200.0,460.0,200.0",
+    "WIRE~VCC~150.0,300.0,260.0,300.0",
+    "WIRE~GND~360.0,300.0,460.0,300.0",
+    "WIRE~VCC~150.0,200.0,150.0,300.0",
+    "WIRE~GND~460.0,200.0,460.0,300.0",
+    "NETLABEL~VCC",
+    "NETLABEL~GND",
+    "NETLABEL~VCC",
+    "NETLABEL~GND"
+  ]
+}

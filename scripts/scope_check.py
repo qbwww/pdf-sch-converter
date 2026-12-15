@@ -241,12 +241,11 @@ def all_checks(pdf, raw, geometry, env, require_supplier_id):
         failures.add("C4")
     by_id["C4"] = _check("C4", "pass" if c4_ok else "fail", "require_supplier_id={0}".format(bool(require_supplier_id)))
 
-    cli_ok = bool(env.get("cli"))
-    validator_ok = bool(env.get("node") and env.get("node_validator_available"))
-    d1_ok = cli_ok or validator_ok
+    cli_ok = env.get("cli") is True
+    d1_ok = cli_ok
     if not d1_ok:
         failures.add("D1")
-    by_id["D1"] = _check("D1", "pass" if d1_ok else "fail", "cli={0}, node={1}, validator={2}".format(cli_ok, env.get("node"), validator_ok))
+    by_id["D1"] = _check("D1", "pass" if d1_ok else "fail", "cli={0}, client_version={1}".format(cli_ok, env.get("client_version", "")))
 
     checks = sorted(by_id.values(), key=lambda item: item["id"])
     return info, checks, sorted(failures), a1_ok
@@ -289,7 +288,7 @@ def main():
             "mode": "hard_fail" if hard else "file_ok",
             "failed_ids": hard,
             "checks": checks,
-            "env": {"cli": bool(env.get("cli")), "node": bool(env.get("node"))},
+            "env": {"cli": env.get("cli") is True},
             "evidence": _evidence_block(),
         }
         target = _write_report(args.out, report)
@@ -318,7 +317,7 @@ def main():
         "mode": "hard_fail" if hard else ("full_auto" if not failures else "degraded"),
         "failed_ids": failures,
         "checks": checks,
-        "env": {"cli": bool(env.get("cli")), "node": bool(env.get("node")), "client_version": env.get("client_version", "")},
+        "env": {"cli": env.get("cli") is True, "client_version": env.get("client_version", "")},
         "evidence": _evidence_block(),
         "file_facts": {"pages": info["pages"], "encrypted": info["encrypted"], "corrupt": info["corrupt"]},
     }

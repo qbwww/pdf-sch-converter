@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _common import dump_json, rel_path  # noqa: E402
+from _common import dump_json  # noqa: E402
 
 
 class BackendError(RuntimeError):
-    def __init__(self, message, code=3):
+    def __init__(self, message, code=3, kind="unavailable", phase="preflight", detail=None):
         super().__init__(message)
         self.code = code
+        self.kind = kind
+        self.phase = phase
+        self.detail = detail
 
 
 def capabilities(env):
@@ -50,16 +52,17 @@ def write(ir, out_dir, run_id, options, env):
         },
     )
     report = {
+        "schema_version": "1.1",
         "backend": "ir-only",
         "editable_project": False,
-        "b2_pass": False,
+        "write_ok": True,
+        "b2_pass": None,
+        "b2_pass_authority": "verify_report.json",
         "verifiable": False,
         "degraded": True,
         "degradation_kind": "backend",
-        "project_dir": rel_path(project_dir),
+        "relative_to": "out_dir",
+        "project_dir": run_id + "_ir_only",
+        "skipped": [],
     }
     return str(project_dir), report
-
-
-def verify(ir, project_dir):
-    return {"verifiable": False, "pass": False, "diffs": ["ir-only backend has no roundtrip capability"]}
