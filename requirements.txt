@@ -1,0 +1,10 @@
+# 必需：Python 3.9+ 标准库即可运行全部脚本（json / urllib / zlib / subprocess）。
+# 推荐增强：PyMuPDF 提供更完整的 PDF 文本层与矢量路径提取。
+# 安装：python -m pip install pymupdf>=1.23
+# 缺失时的行为：pdf_extract.py 使用内置受控 PDF 解析器，并在 raw.json 的
+# extractor 字段显式写入 stdlib-simple-pdf-v1，不会伪装成 PyMuPDF 输出。
+pymupdf>=1.23
+
+# 可选增强：官方 .eprj3 源码校验器依赖 Node.js（不在 Python 依赖内）。
+# 未安装 Node 或未配置校验器时，eprj3-direct 后端 preflight 失败并退出 3。
+# 模型调用走 OpenAI 兼容 HTTP 接口，凭证从环境变量读取，无需额外 Python 包。
