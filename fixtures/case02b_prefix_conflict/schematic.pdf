@@ -1,0 +1,41 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 295 >>
+stream
+290 220 m 335 200 l 335 290 l 290 220 l f
+350 225 m 350 175 l S
+270 200 m 290 200 l S
+350 200 m 370 200 l S
+BT /F1 12 Tf 304 232 Td (R1) Tj ET
+BT /F1 12 Tf 304 162 Td (10k) Tj ET
+150 200 m 270 200 l S
+370 200 m 500 200 l S
+BT /F1 12 Tf 146 218 Td (VCC) Tj ET
+BT /F1 12 Tf 504 218 Td (GND) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000586 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+656
+%%EOF

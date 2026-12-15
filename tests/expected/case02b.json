@@ -1,0 +1,8 @@
+{
+  "case": "case02b_prefix_conflict",
+  "designators": ["R1"],
+  "netlabels": ["GND", "VCC"],
+  "nets": ["GND", "VCC"],
+  "symbol_classes": {"R1": "diode"},
+  "component_count": 1
+}

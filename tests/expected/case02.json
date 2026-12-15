@@ -1,0 +1,8 @@
+{
+  "case": "case02_led_series",
+  "designators": ["C1", "LED1", "R1"],
+  "netlabels": ["GND", "VCC"],
+  "nets": ["GND", "N2", "VCC"],
+  "symbol_classes": {"C1": "capacitor", "LED1": "led", "R1": "resistor"},
+  "component_count": 3
+}

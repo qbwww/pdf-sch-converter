@@ -1,0 +1,8 @@
+{
+  "case": "case03_ic_decouple",
+  "designators": ["C1", "C2", "U1"],
+  "netlabels": ["GND", "VCC"],
+  "nets": ["GND", "OUT1", "OUT2", "OUT3", "OUT4", "VCC"],
+  "symbol_classes": {"C1": "capacitor", "C2": "capacitor", "U1": "ic"},
+  "component_count": 3
+}

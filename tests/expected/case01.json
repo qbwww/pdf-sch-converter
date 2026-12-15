@@ -1,0 +1,8 @@
+{
+  "case": "case01_simple_rc",
+  "designators": ["C1", "R1"],
+  "netlabels": ["GND", "VCC"],
+  "nets": ["GND", "VCC"],
+  "symbol_classes": {"C1": "capacitor", "R1": "resistor"},
+  "component_count": 2
+}

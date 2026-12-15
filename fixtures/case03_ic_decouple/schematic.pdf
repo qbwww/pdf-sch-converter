@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1209 >>
+stream
+280 120 100 160 re S
+278 278 4 4 re f
+BT /F1 12 Tf 310 300 Td (U1) Tj ET
+260 250 m 280 250 l S
+380 250 m 400 250 l S
+260 210 m 280 210 l S
+380 210 m 400 210 l S
+260 170 m 280 170 l S
+380 170 m 400 170 l S
+260 130 m 280 130 l S
+380 130 m 400 130 l S
+180 250 m 260 250 l S
+180 210 m 260 210 l S
+180 250 m 180 210 l S
+180 170 m 260 170 l S
+180 130 m 260 130 l S
+180 170 m 180 130 l S
+BT /F1 12 Tf 170 265 Td (VCC) Tj ET
+BT /F1 12 Tf 170 115 Td (GND) Tj ET
+400 250 m 500 250 l S
+BT /F1 12 Tf 505 254 Td (OUT1) Tj ET
+400 210 m 500 210 l S
+BT /F1 12 Tf 505 214 Td (OUT2) Tj ET
+400 170 m 500 170 l S
+BT /F1 12 Tf 505 174 Td (OUT3) Tj ET
+400 130 m 500 130 l S
+BT /F1 12 Tf 505 134 Td (OUT4) Tj ET
+450 95 m 450 45 l S
+510 95 m 510 45 l S
+430 70 m 450 70 l S
+510 70 m 530 70 l S
+BT /F1 12 Tf 464 102 Td (C1) Tj ET
+BT /F1 12 Tf 464 32 Td (100n) Tj ET
+400 70 m 430 70 l S
+530 70 m 560 70 l S
+BT /F1 12 Tf 396 88 Td (VCC) Tj ET
+BT /F1 12 Tf 564 88 Td (GND) Tj ET
+220 75 m 220 25 l S
+280 75 m 280 25 l S
+200 50 m 220 50 l S
+280 50 m 300 50 l S
+BT /F1 12 Tf 234 82 Td (C2) Tj ET
+BT /F1 12 Tf 234 12 Td (10u) Tj ET
+160 50 m 200 50 l S
+300 50 m 340 50 l S
+BT /F1 12 Tf 156 68 Td (VCC) Tj ET
+BT /F1 12 Tf 344 68 Td (GND) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001501 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1571
+%%EOF

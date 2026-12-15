@@ -1,0 +1,22 @@
+{
+  "case01_simple_rc": {
+    "pdf": "fixtures/case01_simple_rc/schematic.pdf",
+    "golden": "tests/expected/case01.json",
+    "expect_scope_in": true
+  },
+  "case02_led_series": {
+    "pdf": "fixtures/case02_led_series/schematic.pdf",
+    "golden": "tests/expected/case02.json",
+    "expect_scope_in": true
+  },
+  "case03_ic_decouple": {
+    "pdf": "fixtures/case03_ic_decouple/schematic.pdf",
+    "golden": "tests/expected/case03.json",
+    "expect_scope_in": true
+  },
+  "case02b_prefix_conflict": {
+    "pdf": "fixtures/case02b_prefix_conflict/schematic.pdf",
+    "golden": "tests/expected/case02b.json",
+    "expect_scope_in": false
+  }
+}
