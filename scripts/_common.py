@@ -22,8 +22,11 @@ REFERENCES_DIR = SKILL_DIR / "references"
 FIXTURES_DIR = SKILL_DIR / "fixtures"
 TESTS_DIR = SKILL_DIR / "tests"
 
-RULE_VERSION = "scope-rules-v2"
-SCOPE_VERSION = "v0.2-13"
+RULE_VERSION = "scope-rules-v3"
+SCOPE_VERSION = "v0.3-13"
+# Multi-page PDFs: every page is an independent schematic sheet of one project.
+# The cap keeps a hostile/gigantic PDF from exhausting the pipeline.
+MAX_PAGES = 16
 DESIGNATOR_PATTERN = r"^(LED|J|P|[RCUDLQ])\d+$"
 VALUE_PATTERNS = {
     "resistor": r"^\d+(\.\d+)?[kKmMrR]?$",
@@ -413,11 +416,39 @@ def _content_streams(data):
         before = data[max(0, match.start() - 300) : match.start()]
         if b"FlateDecode" in before:
             try:
-                chunk = zlib.decompress(chunk)
+                chunk = zlib.decompressobj().decompress(chunk)
             except zlib.error:
                 continue
+        # Skip font programs / CMaps, which are not page content streams.
+        if chunk[:4] == b"\x00\x01\x00\x00" or b"begincmap" in chunk[:200]:
+            continue
         streams.append(chunk)
     return streams
+
+
+def _pymupdf_page_facts(path):
+    """Per-page facts through PyMuPDF when the optional dependency is present."""
+    import pymupdf  # type: ignore
+
+    doc = pymupdf.open(str(path))
+    facts = []
+    try:
+        for index, page in enumerate(doc, 1):
+            text = page.get_text().strip()
+            facts.append(
+                {
+                    "page": index,
+                    "text_chars": len(text),
+                    "vector_items": len(page.get_drawings()),
+                    "image_items": len(page.get_images()),
+                    "rotated": bool(page.rotation % 360) if page.rotation else False,
+                    "width": round(float(page.rect.width), 3),
+                    "height": round(float(page.rect.height), 3),
+                }
+            )
+    finally:
+        doc.close()
+    return facts
 
 
 def inspect_pdf(path):
@@ -434,6 +465,7 @@ def inspect_pdf(path):
         "vector_operators": 0,
         "image_operators": 0,
         "media_box": [0.0, 0.0, 595.0, 842.0],
+        "page_facts": [],
     }
     if not path.exists():
         return result
@@ -447,11 +479,28 @@ def inspect_pdf(path):
         numbers = [float(n) for n in _NUMBER_RE.findall(box.group(1))]
         if len(numbers) == 4:
             result["media_box"] = numbers
-    for chunk in _content_streams(data):
-        result["text_operators"] += len(re.findall(rb"\bBT\b", chunk))
-        result["text_operators"] += len(re.findall(rb"\bTj\b|\bTJ\b", chunk))
-        result["vector_operators"] += len(re.findall(rb"\b(re|m|l|c|S|s|f|F|f\*)\b", chunk))
-        result["image_operators"] += len(re.findall(rb"\bDo\b", chunk))
+    facts = []
+    if result["header_ok"] and result["eof_ok"]:
+        try:
+            facts = _pymupdf_page_facts(path)
+        except Exception:
+            facts = []
+    if facts:
+        result["page_facts"] = facts
+        result["pages"] = len(facts)
+        result["text_operators"] = sum(row["text_chars"] for row in facts)
+        result["vector_operators"] = sum(row["vector_items"] for row in facts)
+        result["image_operators"] = sum(row["image_items"] for row in facts)
+        if facts and facts[0].get("width") and facts[0].get("height"):
+            result["media_box"] = [0.0, 0.0, facts[0]["width"], facts[0]["height"]]
+    else:
+        for chunk in _content_streams(data):
+            result["text_operators"] += len(re.findall(rb"\bBT\b", chunk))
+            result["text_operators"] += len(re.findall(rb"\bTj\b|\bTJ\b", chunk))
+            result["vector_operators"] += len(re.findall(rb"\b(re|m|l|c|S|s|f|F|f\*)\b", chunk))
+            result["image_operators"] += len(re.findall(rb"\bDo\b", chunk))
+        # Stream counting cannot attribute operators to pages; report the totals
+        # only and leave per-page facts empty (never invent them).
     result["corrupt"] = (not result["header_ok"]) or (not result["eof_ok"])
     result["image_only"] = result["image_operators"] > 0 and result["text_operators"] == 0
     return result
@@ -583,44 +632,131 @@ def _simple_extract(path):
 
 
 def _pymupdf_extract(path):
-    import fitz  # type: ignore
+    import pymupdf  # type: ignore
 
-    doc = fitz.open(str(resolve_input(path)))
+    doc = pymupdf.open(str(resolve_input(path)))
     spans, vectors = [], []
-    for page_index, page in enumerate(doc, 1):
-        page_h = page.rect.height
-        for block in page.get_text("dict")["blocks"]:
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    if span["text"].strip():
+
+    def sch_point(x, y, matrix):
+        if matrix is not None:
+            pt = pymupdf.Point(x, y) * matrix
+            return [round(pt.x, 3), round(pt.y, 3)]
+        return [round(float(x), 3), round(float(y), 3)]
+
+    def path_points(items, matrix):
+        points = []
+        for item in items:
+            op = item[0]
+            if op == "l":
+                a = sch_point(item[1].x, item[1].y, matrix)
+                b = sch_point(item[2].x, item[2].y, matrix)
+                if not points or points[-1] != a:
+                    points.append(list(a))
+                points.append(list(b))
+            elif op == "re":
+                r = item[1]
+                corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)]
+                pts = [sch_point(x, y, matrix) for x, y in corners]
+                if not points:
+                    points.extend(pts)
+                else:
+                    points.extend(pts)
+            elif op == "c":
+                for q in (item[1], item[2], item[3], item[4]):
+                    pt = sch_point(q.x, q.y, matrix)
+                    if not points or points[-1] != pt:
+                        points.append(pt)
+            elif op == "qu":
+                quad = item[1]
+                for q in (quad.ul, quad.ur, quad.lr, quad.ll):
+                    pt = sch_point(q.x, q.y, matrix)
+                    if not points or points[-1] != pt:
+                        points.append(pt)
+        return points
+
+    try:
+        for page_index, page in enumerate(doc, 1):
+            matrix = page.rotation_matrix if (page.rotation or 0) % 360 else None
+            for block in page.get_text("dict").get("blocks", []):
+                for line in block.get("lines", []):
+                    for span in line.get("spans", []):
+                        text = span.get("text", "")
+                        if not text.strip():
+                            continue
+                        x0, y0, x1, y1 = span["bbox"]
+                        if matrix is not None:
+                            rect = pymupdf.Rect(x0, y0, x1, y1) * matrix
+                            x0, y0, x1, y1 = rect.x0, rect.y0, rect.x1, rect.y1
                         spans.append(
                             {
-                                "text": span["text"],
-                                "bbox": [round(v, 3) for v in span["bbox"]],
-                                "size": round(span["size"], 3),
+                                "text": text,
+                                "bbox": [
+                                    round(float(x0), 3), round(float(y0), 3),
+                                    round(float(x1), 3), round(float(y1), 3),
+                                ],
+                                "size": round(float(span.get("size", 0.0)), 3),
                                 "font": span.get("font", ""),
                                 "page": page_index,
                             }
                         )
-        for drawing in page.get_drawings():
-            items = drawing.get("items", [])
-            points = []
-            for item in items:
-                if item[0] == "l":
-                    points.append([round(item[1].x, 3), round(item[1].y, 3)])
-                    points.append([round(item[2].x, 3), round(item[2].y, 3)])
-            if points:
-                vectors.append(
-                    {
-                        "kind": "segment",
-                        "points": points,
-                        "page": page_index,
-                        "closed": bool(drawing.get("closePath")),
-                        "filled": bool(drawing.get("fill")),
-                    }
-                )
-    version = getattr(fitz, "VersionBind", "unknown")
-    doc.close()
+            for drawing in page.get_drawings():
+                items = drawing.get("items") or []
+                if not items:
+                    continue
+                kind_type = drawing.get("type", "s")
+                fill = drawing.get("fill")
+                filled = kind_type in ("f", "f*") or (fill is not None and kind_type not in ("s", "fs"))
+                if filled:
+                    if len(items) == 1 and items[0][0] == "re":
+                        r = items[0][1]
+                        pts = path_points(items, matrix)[:4]
+                        kind = "dot" if (abs(r.width) <= 6 and abs(r.height) <= 6) else "rect"
+                        vectors.append({"kind": kind, "points": pts, "page": page_index,
+                                        "closed": True, "filled": True})
+                        continue
+                    pts = path_points(items, matrix)
+                    if len(pts) > 1 and pts[0] == pts[-1]:
+                        pts = pts[:-1]
+                    if len(pts) >= 3:
+                        vectors.append({"kind": "polygon", "points": pts, "page": page_index,
+                                        "closed": True, "filled": True})
+                    elif len(pts) == 2:
+                        vectors.append({"kind": "segment", "points": pts, "page": page_index,
+                                        "closed": False, "filled": True})
+                    continue
+                if len(items) == 1 and items[0][0] == "re":
+                    r = items[0][1]
+                    pts = path_points(items, matrix)[:4]
+                    kind = "dot" if (abs(r.width) <= 6 and abs(r.height) <= 6) else "rect"
+                    vectors.append({"kind": kind, "points": pts, "page": page_index,
+                                    "closed": True, "filled": False})
+                    continue
+                if any(item[0] == "c" for item in items):
+                    pts = path_points(items, matrix)
+                    vectors.append({"kind": "curve", "points": pts, "page": page_index,
+                                    "closed": bool(drawing.get("closePath")), "filled": False})
+                    continue
+                chain = []
+                for item in items:
+                    if item[0] != "l":
+                        continue
+                    a = sch_point(item[1].x, item[1].y, matrix)
+                    b = sch_point(item[2].x, item[2].y, matrix)
+                    if chain and chain[-1] == a:
+                        chain.append(b)
+                    else:
+                        if len(chain) >= 2:
+                            for point_a, point_b in zip(chain, chain[1:]):
+                                vectors.append({"kind": "segment", "points": [point_a, point_b],
+                                                "page": page_index, "closed": False, "filled": False})
+                        chain = [a, b]
+                if len(chain) >= 2:
+                    for point_a, point_b in zip(chain, chain[1:]):
+                        vectors.append({"kind": "segment", "points": [point_a, point_b],
+                                        "page": page_index, "closed": False, "filled": False})
+    finally:
+        doc.close()
+    version = getattr(pymupdf, "__version__", "unknown")
     return spans, vectors, "pymupdf-" + str(version)
 
 

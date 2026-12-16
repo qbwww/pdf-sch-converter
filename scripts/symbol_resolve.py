@@ -33,6 +33,7 @@ from _common import (
 
 RESULT_SCHEMA = "1.0"
 SEARCHABLE_CLASSES = ("resistor", "capacitor", "inductor", "diode", "led", "ic", "transistor", "connector")
+SEARCH_BATCH = 20
 
 
 # ---------------------------------------------------------------------------
@@ -69,6 +70,9 @@ def resolve_table(geometry, scope, table):
                 "symbol_class": symbol_class,
                 "pin_count": comp.get("pin_count", 0),
                 "value": comp.get("value", ""),
+                "package": comp.get("package", ""),
+                "page": comp.get("page", 1),
+                "pin_geometry": comp.get("pin_geometry", ""),
                 "pdf_pins": [pin.get("number", "") for pin in comp.get("pins", [])],
                 "symbol_ref": (
                     {
@@ -264,41 +268,48 @@ def bind_items(result, table, env, evidence_dir, client_version, package):
             item["reason"] = (item.get("reason", "") + "+value_missing").strip("+")
             result["degraded"] = True
             continue
-        keywords = keywords_for(symbol_class, token, table, package)
-        plan[item["ref"]] = {"token": token, "keywords": keywords, "tried": []}
+        item_package = item.get("package") or package
+        keywords = keywords_for(symbol_class, token, table, item_package)
+        item_key = item.get("id") or item["ref"]
+        plan[item_key] = {"token": token, "keywords": keywords, "tried": []}
         for keyword in keywords:
-            keyword_owner.setdefault(keyword, []).append(item["ref"])
+            keyword_owner.setdefault(keyword, []).append(item_key)
 
     keyword_list = sorted(keyword_owner)
     surface_error = ""
     try:
         with cli_bridge.session(executable, evidence_dir) as handle:
             session_id = handle["session_id"]
+            responses = {}
             if keyword_list:
-                payload = cli_bridge.invoke(
-                    executable, session_id, "search_01", SEARCH_JS_HEAD, evidence_dir,
-                    args={"keywords": keyword_list, "limit": limit, "page": page}, timeout_ms=180000,
-                )
-                responses = payload.get("value") or {}
-                if isinstance(responses, dict) and "__surface" in responses:
-                    # typeof probe failed: lib_Device.search is not on this client.
-                    binding["error"] = str(responses["__surface"])
-                    for item in items:
-                        binding["unresolved"].append({"ref": item["ref"], "reason": "surface_missing"})
-                    return 3
-                if isinstance(responses, dict) and "__lib" in responses:
-                    binding["error"] = "library_not_ready"
-            else:
-                responses = {}
+                # Search in bounded batches: one invoke with hundreds of
+                # keywords can exceed the single request timeout.
+                for batch_index, start in enumerate(range(0, len(keyword_list), SEARCH_BATCH), 1):
+                    chunk = keyword_list[start:start + SEARCH_BATCH]
+                    payload = cli_bridge.invoke(
+                        executable, session_id, "search_%02d" % batch_index, SEARCH_JS_HEAD, evidence_dir,
+                        args={"keywords": chunk, "limit": limit, "page": page}, timeout_ms=120000,
+                    )
+                    chunk_responses = payload.get("value") or {}
+                    if isinstance(chunk_responses, dict) and "__surface" in chunk_responses:
+                        # typeof probe failed: lib_Device.search is not on this client.
+                        binding["error"] = str(chunk_responses["__surface"])
+                        for item in items:
+                            binding["unresolved"].append({"ref": item["ref"], "reason": "surface_missing"})
+                        return 3
+                    if isinstance(chunk_responses, dict) and "__lib" in chunk_responses:
+                        binding["error"] = "library_not_ready"
+                    if isinstance(chunk_responses, dict):
+                        responses.update(chunk_responses)
             # Decide per item.
             bound_symbols = []
             for item in items:
-                entry = plan.get(item["ref"])
+                entry = plan.get(item.get("id") or item["ref"])
                 if not entry:
                     continue
                 symbol_class = item["symbol_class"]
                 ctx_base = {"table": table, "symbol_class": symbol_class, "value_token": entry["token"],
-                            "package_token": package}
+                            "package_token": item.get("package") or package}
                 search_info = {"keyword": "", "attempted": True, "returned": 0, "candidates": [], "attempts": []}
                 outcome = None
                 for keyword in entry["keywords"]:
@@ -347,7 +358,7 @@ def bind_items(result, table, env, evidence_dir, client_version, package):
                         "selection_basis": outcome["basis"],
                         "candidates_count": len(outcome["kept"]),
                     }
-                    bound_symbols.append({"key": item["ref"], "symbolUuid": chosen.get("symbolUuid", ""),
+                    bound_symbols.append({"key": item.get("id") or item["ref"], "symbolUuid": chosen.get("symbolUuid", ""),
                                           "libraryUuid": chosen.get("libraryUuid", "")})
                 else:
                     item["needs_review"] = True
@@ -377,7 +388,7 @@ def bind_items(result, table, env, evidence_dir, client_version, package):
         binding_row = item.get("library_binding")
         if not binding_row:
             continue
-        ref = item["ref"]
+        ref = item.get("id") or item["ref"]
         response = geometry_responses.get(ref) or {}
         if not response.get("ok") or not response.get("pins"):
             item["pin_map"] = None

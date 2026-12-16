@@ -1,12 +1,12 @@
 """cli-source backend: writes design_ir.json as a real JLCEDA Pro project.
 
-Path: CLI session (headless) -> createProject -> openProject -> (createSchematic
-only when the project has no page) -> sch_SourcePrimitiveComponent.add ->
-waitForPersistReady -> sch_SourcePin.getGeometry -> sch_SourcePrimitiveWire.add
-+ sch_SourcePrimitiveAttribute.addNetLabel -> waitForPersistReady ->
-open/activate the page -> waitForAllDocsConsistent -> sch_Netlist.getNetlist
-('Protel2'). The exported netlist text is written to disk by Python and is the
-only input of the roundtrip verification.
+Path: CLI session (headless) -> createProject -> openProject -> ensure one
+schematic/page per PDF page (createSchematic) -> sch_SourcePrimitiveComponent.add
+(per component page) -> waitForPersistReady -> sch_SourcePin.getGeometry ->
+sch_SourcePrimitiveWire.add + sch_SourcePrimitiveAttribute.addNetLabel (by page)
+-> open/activate every page -> waitForAllDocsConsistent ->
+sch_Netlist.getNetlist('Protel2'). The exported netlist text is written to disk
+by Python and is the only input of the roundtrip verification.
 
 b2_pass is NOT decided here: backend_report.b2_pass is always null and points
 at verify_report.json (b2_pass_authority).
@@ -123,19 +123,42 @@ def preflight(ir, env, options):
     except IRContractError as exc:
         raise BackendError("IRContractError: " + str(exc), 5, "ir_invalid", "preflight")
     problems = []
+    placeable = 0
+    dense_present = False
     for comp in ir.get("components", []):
         designator = comp.get("designator", "")
+        page = int(comp.get("page", 1) or 1)
+        dense = comp.get("pin_geometry") == "unresolved_dense"
+        dense_present = dense_present or dense
         binding = comp.get("library_binding")
         pin_map = comp.get("pin_map")
-        if not isinstance(binding, dict) or not binding.get("library_uuid") or not binding.get("device_name"):
-            problems.append(designator + ": library_binding_missing")
+        bound = isinstance(binding, dict) and binding.get("library_uuid") and binding.get("device_name")
+        mapped = isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved")
+        if dense:
+            # Dense pages have no extracted pin geometry: a bound component is
+            # placed (symbol only); an unbound one stays out and is listed for
+            # manual review by the review sheet.
+            if bound:
+                placeable += 1
             continue
-        if not isinstance(pin_map, dict) or not pin_map.get("map") or pin_map.get("unresolved"):
-            problems.append(designator + ": pin_map_unresolved")
-    if problems:
+        if not bound:
+            problems.append(designator + "@p" + str(page) + ": library_binding_missing")
+            continue
+        if not mapped:
+            problems.append(designator + "@p" + str(page) + ": pin_map_unresolved")
+            continue
+        placeable += 1
+    if dense_present:
+        # Partial-write mode: dense pages degrade truthfully, but at least one
+        # component must still be placeable for the project to be worth writing.
+        if placeable == 0:
+            raise BackendError("binding unresolved: no component on dense pages could be bound",
+                               3, "binding_unresolved", "preflight")
+    elif problems or placeable == 0:
         raise BackendError("binding unresolved: " + "; ".join(problems)[:300], 3, "binding_unresolved", "preflight")
     return {"project_name": sch_plan.project_name(ir.get("run_id", "")), "executable": info["executable"],
-            "cli_command": info.get("command", "") or env.get("cli_command", "")}
+            "cli_command": info.get("command", "") or env.get("cli_command", ""),
+            "pages": max(1, int((ir.get("source") or {}).get("pages", 1) or 1))}
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +166,7 @@ def preflight(ir, env, options):
 # ---------------------------------------------------------------------------
 
 PLACE_JS = cli_bridge.LIB_READY_JS + cli_bridge.NEED_JS + """const a = __CLI__.args;
-const out = { steps: [], errors: [], placed: [], pins: {} };
+const out = { steps: [], errors: [], placed: [], pins: {}, pages: [] };
 out.library = __libState;
 if (!__libState.ok) throw new Error('EDA_LIBRARY_NOT_READY: ' + (__libState.error || ''));
 need(eda.dmt_Project, 'dmt_Project', 'createProject');
@@ -156,6 +179,7 @@ need(eda.sch_SourcePin, 'sch_SourcePin', 'getGeometry');
 need(eda.sch_SourceDocument, 'sch_SourceDocument', 'waitForPersistReady');
 out.surface = 'ok';
 let identity = a.identity || null;
+const needPages = Math.max(1, parseInt(a.pagesNeeded || 1, 10) || 1);
 if (!identity) {
   // createProject refuses a duplicate project name (returns empty): walk a
   // deterministic suffix list so repeated runs never fail on the same name.
@@ -174,42 +198,67 @@ if (!identity) {
   const opened = await eda.dmt_Project.openProject(uuid);
   if (!opened) throw new Error('EDA_OPEN_PROJECT_FAILED');
   out.waitReadyAfterOpen = await eda.dmt_Project.waitForReady(uuid);
-  let schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
-  let withPages = schematics.filter(s => (s.page || []).length);
+  const listSchematics = async () => {
+    const all = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
+    return all.filter(s => (s.page || []).length);
+  };
+  let withPages = await listSchematics();
   if (!withPages.length) {
     await eda.dmt_Project.waitForReady(uuid);
-    schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
-    withPages = schematics.filter(s => (s.page || []).length);
+    withPages = await listSchematics();
   }
-  let createdUuid = '';
   if (!withPages.length) {
-    createdUuid = (await eda.dmt_Schematic.createSchematic()) || '';
-    out.createdSchematic = !!createdUuid;
-    if (!createdUuid) throw new Error('EDA_CREATE_SCHEMATIC_FAILED');
+    const created = await eda.dmt_Schematic.createSchematic();
+    out.createdSchematic = !!created;
+    if (!created) throw new Error('EDA_CREATE_SCHEMATIC_FAILED');
     await eda.dmt_Project.waitForReady(uuid);
-    schematics = (await eda.dmt_Schematic.getAllSchematicsInfo()) || [];
-    withPages = schematics.filter(s => (s.page || []).length);
+    withPages = await listSchematics();
   }
-  const chosen = withPages.find(s => s.uuid === createdUuid) || withPages[0];
-  if (!chosen) throw new Error('EDA_NO_SCHEMATIC_PAGE');
-  const page = (chosen.page || [])[0];
-  identity = { projectId: uuid, schematicName: chosen.name, pageName: page.name };
-  out.pageUuid = page.uuid || '';
-  out.schematicUuid = chosen.uuid || '';
+  // One schematic (one page) per PDF page; the client creates each new
+  // schematic with a single page P1.
+  let guard = 0;
+  while (withPages.length < needPages && guard < 32) {
+    guard++;
+    const created = await eda.dmt_Schematic.createSchematic();
+    if (!created) throw new Error('EDA_CREATE_SCHEMATIC_FAILED');
+    await eda.dmt_Project.waitForReady(uuid);
+    withPages = await listSchematics();
+  }
+  withPages.sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'en', { numeric: true }));
+  const pages = withPages.slice(0, needPages).map((s, i) => {
+    const pg = (s.page || [])[0] || {};
+    return { page: i + 1, schematicUuid: s.uuid || '', schematicName: s.name || '',
+             pageName: pg.name || '', pageUuid: pg.uuid || '' };
+  });
+  if (!pages.length) throw new Error('EDA_NO_SCHEMATIC_PAGE');
+  identity = { projectId: uuid, pages: pages };
+  out.pageUuid = pages[0].pageUuid || '';
+  out.schematicUuid = pages[0].schematicUuid || '';
   out.schematicsInProject = withPages.length;
+  out.pages = pages.map(p => ({ page: p.page, schematicName: p.schematicName, pageName: p.pageName }));
 }
 out.identity = identity;
+const pmFor = (page) => {
+  const pages = identity.pages || [];
+  const want = parseInt(page || 1, 10) || 1;
+  const hit = pages.find(p => p.page === want) || pages[0];
+  if (!hit) throw new Error('EDA_NO_SCHEMATIC_PAGE');
+  return hit;
+};
+out.pages = (identity.pages || []).map(p => ({ page: p.page, schematicName: p.schematicName, pageName: p.pageName }));
 for (const c of (a.components || [])) {
+  const page = parseInt(c.page || 1, 10) || 1;
+  const pm = pmFor(page);
   const res = await eda.sch_SourcePrimitiveComponent.add({
-    projectId: identity.projectId, schematicName: identity.schematicName, pageName: identity.pageName,
+    projectId: identity.projectId, schematicName: pm.schematicName, pageName: pm.pageName,
     libraryUuid: c.library_uuid, name: c.device_name, x: c.x, y: c.y, designator: c.designator,
     properties: c.properties || {}
   });
   if (!res || !res.ok) {
-    out.errors.push({ designator: c.designator, stage: 'add', error: (res && res.error) || null });
+    out.errors.push({ designator: c.designator, page: page, stage: 'add', error: (res && res.error) || null });
     continue;
   }
-  out.placed.push({ designator: c.designator, primitiveId: (res.value || {}).primitiveId || '',
+  out.placed.push({ designator: c.designator, page: page, primitiveId: (res.value || {}).primitiveId || '',
                     designatorBack: (res.value || {}).designator || '' });
 }
 const persisted = await eda.sch_SourceDocument.waitForPersistReady({ projectId: identity.projectId });
@@ -217,15 +266,17 @@ out.persist = (persisted && persisted.ok)
   ? { ok: true, waitedMs: (persisted.value || {}).waitedMs || 0, pendingDocs: (persisted.value || {}).pendingDocs || [] }
   : { ok: false, error: (persisted && persisted.error) || null };
 for (const p of out.placed) {
+  const pm = pmFor(p.page || 1);
   const g = await eda.sch_SourcePin.getGeometry({
-    projectId: identity.projectId, schematicName: identity.schematicName, pageName: identity.pageName,
+    projectId: identity.projectId, schematicName: pm.schematicName, pageName: pm.pageName,
     primitiveId: p.primitiveId
   });
   if (!g || !g.ok) {
-    out.errors.push({ designator: p.designator, stage: 'getGeometry', error: (g && g.error) || null });
+    out.errors.push({ designator: p.designator, page: p.page || 1, stage: 'getGeometry', error: (g && g.error) || null });
     continue;
   }
-  out.pins[p.designator] = (g.value || []).map(pin => ({
+  const key = (p.page || 1) === 1 ? p.designator : ('p' + (p.page || 1) + ':' + p.designator);
+  out.pins[key] = (g.value || []).map(pin => ({
     pinNumber: String(pin.pinNumber),
     pinName: String(pin.pinName === undefined ? '' : pin.pinName),
     x: pin.x, y: pin.y, side: pin.side || ''
@@ -236,31 +287,38 @@ return out;
 
 WIRE_JS = cli_bridge.NEED_JS + """const a = __CLI__.args;
 const id = a.identity;
+const pmFor = (page) => {
+  const pages = id.pages || [];
+  const want = parseInt(page || 1, 10) || 1;
+  return pages.find(p => p.page === want) || pages[0] || {};
+};
 const out = { wiresOk: 0, labelsOk: 0, wireErrors: [], labelErrors: [] };
 need(eda.sch_SourcePrimitiveWire, 'sch_SourcePrimitiveWire', 'add');
 need(eda.sch_SourcePrimitiveAttribute, 'sch_SourcePrimitiveAttribute', 'addNetLabel');
 for (const w of (a.wires || [])) {
+  const pm = pmFor(w.page || 1);
   const res = await eda.sch_SourcePrimitiveWire.add({
-    projectId: id.projectId, schematicName: id.schematicName, pageName: id.pageName,
+    projectId: id.projectId, schematicName: pm.schematicName, pageName: pm.pageName,
     line: w.line, net: w.net
   });
   if (res && res.ok) out.wiresOk++;
-  else out.wireErrors.push({ designator: w.designator, pin: w.pin, net: w.net, error: (res && res.error) || null });
+  else out.wireErrors.push({ designator: w.designator, page: w.page || 1, pin: w.pin, net: w.net, error: (res && res.error) || null });
 }
 for (const l of (a.labels || [])) {
+  const pm = pmFor(l.page || 1);
   const res = await eda.sch_SourcePrimitiveAttribute.addNetLabel({
-    projectId: id.projectId, schematicName: id.schematicName, pageName: id.pageName,
+    projectId: id.projectId, schematicName: pm.schematicName, pageName: pm.pageName,
     net: l.net, x: l.x, y: l.y, rotation: l.rotation
   });
   if (res && res.ok) out.labelsOk++;
-  else out.labelErrors.push({ net: l.net, x: l.x, y: l.y, error: (res && res.error) || null });
+  else out.labelErrors.push({ net: l.net, page: l.page || 1, x: l.x, y: l.y, error: (res && res.error) || null });
 }
 return out;
 """
 
 EXPORT_JS = cli_bridge.NEED_JS + """const a = __CLI__.args;
 const id = a.identity;
-const out = { retried: false };
+const out = { retried: false, openedPages: [], openErrors: [] };
 need(eda.sch_SourceDocument, 'sch_SourceDocument', 'waitForPersistReady');
 need(eda.dmt_EditorControl, 'dmt_EditorControl', 'openDocument');
 need(eda.dmt_EditorControl, 'dmt_EditorControl', 'waitForDocumentReady');
@@ -271,22 +329,45 @@ const persisted = await eda.sch_SourceDocument.waitForPersistReady({ projectId: 
 out.persist = (persisted && persisted.ok)
   ? { ok: true, waitedMs: (persisted.value || {}).waitedMs || 0 }
   : { ok: false, error: (persisted && persisted.error) || null };
-const tabId = await eda.dmt_EditorControl.openDocument(a.pageUuid);
-if (!tabId) throw new Error('EDA_OPEN_DOCUMENT_FAILED');
-out.docReady = await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000);
-out.activated = await eda.dmt_EditorControl.activateDocument(tabId);
+const pages = id.pages || [];
+const tabs = [];
+if (pages.length) {
+  for (const pm of pages) {
+    const tabId = await eda.dmt_EditorControl.openDocument(pm.pageUuid);
+    if (!tabId) { out.openErrors.push({ page: pm.page, stage: 'open' }); continue; }
+    await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000);
+    await eda.dmt_EditorControl.activateDocument(tabId);
+    tabs.push({ page: pm.page, tabId: tabId });
+    out.openedPages.push(pm.page);
+  }
+} else if (a.pageUuid) {
+  const tabId = await eda.dmt_EditorControl.openDocument(a.pageUuid);
+  if (!tabId) throw new Error('EDA_OPEN_DOCUMENT_FAILED');
+  await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000);
+  await eda.dmt_EditorControl.activateDocument(tabId);
+  tabs.push({ page: 1, tabId: tabId });
+}
 const consistent = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
 out.consistent = (consistent && typeof consistent === 'object')
   ? { ok: !!consistent.ok, timeout: !!consistent.timeout }
   : { ok: false, timeout: false };
-let netlist = await eda.sch_Netlist.getNetlist('Protel2');
-if (!netlist) {
-  out.retried = true;
-  await eda.sch_SourceDocument.waitForPersistReady({ projectId: id.projectId });
-  await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
-  netlist = await eda.sch_Netlist.getNetlist('Protel2');
+// getNetlist exports the active schematic document; collect one netlist per
+// page by activating each opened page, then join them in page order.
+const netlists = [];
+for (const t of tabs) {
+  await eda.dmt_EditorControl.activateDocument(t.tabId);
+  let nl = await eda.sch_Netlist.getNetlist('Protel2');
+  if (!nl) {
+    out.retried = true;
+    await eda.sch_SourceDocument.waitForPersistReady({ projectId: id.projectId });
+    await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
+    nl = await eda.sch_Netlist.getNetlist('Protel2');
+  }
+  netlists.push({ page: t.page, chars: (nl || '').length, text: nl || '' });
 }
-out.netlist = netlist || '';
+out.netlists = netlists.map(n => ({ page: n.page, chars: n.chars }));
+out.netlist = netlists.map(n => n.text).filter(t => t).join('\\n');
+out.netlist_pages = netlists.filter(n => n.text).map(n => n.page);
 try {
   out.projectRoots = await eda.sys_FileSystem.getProjectsPaths();
 } catch (e) {
@@ -352,8 +433,12 @@ def write(ir, out_dir, run_id, options, env):
     project_roots = []
     created_name = info["project_name"]
 
-    components = placement["components"]
+    pages_needed = int(info.get("pages", 1) or 1)
+    components = sorted(placement["components"], key=lambda row: int(row.get("page", 1) or 1))
     batches = _chunks(components, PLACE_BATCH) or [[]]
+    opened_pages = []
+    open_errors = []
+    netlist_pages = []
 
     with cli_bridge.session(executable, cli_ev) as handle:
         session_id = handle["session_id"]
@@ -366,6 +451,8 @@ def write(ir, out_dir, run_id, options, env):
             }
             if identity is not None:
                 args["identity"] = identity
+            else:
+                args["pagesNeeded"] = pages_needed
             value = _call(executable, session_id, "place_%02d" % index, PLACE_JS, cli_ev, args, 180000, invocations)
             if value.get("identity") and identity is None:
                 identity = value["identity"]
@@ -392,13 +479,18 @@ def write(ir, out_dir, run_id, options, env):
         pin_map_source = "symbol_resolve"
         for comp in ir.get("components", []):
             designator = comp.get("designator", "")
+            comp_key = comp.get("id") or designator
+            page = int(comp.get("page", 1) or 1)
             pin_map = comp.get("pin_map")
             if isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved"):
-                pin_maps[designator] = pin_map
+                pin_maps[comp_key] = pin_map
                 continue
-            placed_pins = pins.get(designator) or {}
+            if comp.get("pin_geometry") == "unresolved_dense":
+                pin_maps[comp_key] = pin_map if isinstance(pin_map, dict) else {"map": {}, "basis": None, "unresolved": []}
+                continue
+            placed_pins = pins.get(sch_plan.placed_key(designator, page)) or pins.get(designator) or {}
             if placed_pins:
-                pin_maps[designator] = sch_plan.build_pin_map(
+                pin_maps[comp_key] = sch_plan.build_pin_map(
                     comp.get("symbol_class"),
                     (comp.get("symbol_ref") or {}).get("pin_numbering_rule"),
                     [pin.get("number", "") for pin in comp.get("pins", [])],
@@ -406,7 +498,7 @@ def write(ir, out_dir, run_id, options, env):
                 )
                 pin_map_source = "placed_geometry"
             else:
-                pin_maps[designator] = pin_map or {"map": {}, "basis": None, "unresolved": []}
+                pin_maps[comp_key] = pin_map or {"map": {}, "basis": None, "unresolved": []}
 
         wiring = sch_plan.plan_wiring(ir, pins, pin_maps)
         wiring.update({"schema_version": "1.0", "run_id": ir.get("run_id", ""), "pin_map_source": pin_map_source})
@@ -443,6 +535,9 @@ def write(ir, out_dir, run_id, options, env):
         consistent = value.get("consistent", consistent)
         netlist_text = value.get("netlist", "") or ""
         project_roots = value.get("projectRoots") or []
+        opened_pages = value.get("openedPages") or []
+        open_errors = value.get("openErrors") or []
+        netlist_pages = value.get("netlist_pages") or []
 
     # The context manager closes + destroys our session in its finally block, so
     # the lifecycle outcome is only final once the with block has exited.
@@ -456,10 +551,14 @@ def write(ir, out_dir, run_id, options, env):
     netlist_path.write_text(safe_netlist, encoding="utf-8", newline="\n")
     netlist_sha = sha256_text(safe_netlist)
 
+    pages = identity.get("pages") or []
     place_result = {
         "identity": identity,
         "page_uuid": page_uuid,
         "project_id": project_uuid,
+        "pages": pages,
+        "opened_pages": opened_pages,
+        "open_errors": open_errors,
         "placed": placed,
         "errors": place_errors,
         "pins": pins,
@@ -468,20 +567,42 @@ def write(ir, out_dir, run_id, options, env):
     }
     dump_json(cli_ev / "place_result.json", place_result)
 
-    format_validate = {"attempted": False, "ok": None, "summary": "", "problems": []}
-    if options.get("format_validate", True) and (env.get("cli_commands") or {}).get("format") and project_roots:
-        located = ""
-        for root in project_roots:
-            candidate = Path(root) / created_name / "sch" / str(identity.get("schematicName", "")) / (
-                str(identity.get("pageName", "")) + ".esch2"
-            )
-            if candidate.is_file():
-                located = str(candidate)
-                break
-        if located:
-            format_validate = _format_validate(executable, located)
+    format_validate = {"attempted": False, "ok": None, "summary": "", "problems": [], "pages": 0}
+    if options.get("format_validate", True) and (env.get("cli_commands") or {}).get("format") and project_roots and pages:
+        per_page = []
+        for pm in pages:
+            located = ""
+            for root in project_roots:
+                candidate = Path(root) / created_name / "sch" / str(pm.get("schematicName", "")) / (
+                    str(pm.get("pageName", "")) + ".esch2"
+                )
+                if candidate.is_file():
+                    located = str(candidate)
+                    break
+            if located:
+                per_page.append(_format_validate(executable, located))
+        if per_page:
+            problems = []
+            for row in per_page:
+                problems.extend(row.get("problems", []))
+            summaries = [row.get("summary") for row in per_page if isinstance(row.get("summary"), dict)]
+            format_validate = {
+                "attempted": True,
+                "ok": all(row.get("ok") for row in per_page),
+                "summary": {
+                    "pages": len(per_page),
+                    "error": sum(int(row.get("error", 0)) for row in summaries),
+                    "warning": sum(int(row.get("warning", 0)) for row in summaries),
+                    "info": sum(int(row.get("info", 0)) for row in summaries),
+                },
+                "problems": problems[:5],
+                "pages": len(per_page),
+            }
 
-    degraded = bool(place_errors or wire_errors or wiring.get("conflicts") or persist.get("ok") is False)
+    degraded = bool(
+        place_errors or wire_errors or wiring.get("conflicts") or persist.get("ok") is False
+        or placement.get("unplaceable") or open_errors or len(opened_pages) < len(pages)
+    )
     for row in wiring.get("unwired_pins", []):
         if row.get("reason") != "no_net":
             degraded = True
@@ -514,8 +635,14 @@ def write(ir, out_dir, run_id, options, env):
         "project": {
             "uuid": project_uuid,
             "name": created_name,
-            "schematic_name": identity.get("schematicName", ""),
-            "page_name": identity.get("pageName", ""),
+            "schematic_name": pages[0].get("schematicName", "") if pages else "",
+            "page_name": pages[0].get("pageName", "") if pages else "",
+            "page_count": len(pages),
+            "pages": [
+                {"page": pm.get("page", index + 1), "schematic_name": pm.get("schematicName", ""),
+                 "page_name": pm.get("pageName", "")}
+                for index, pm in enumerate(pages)
+            ],
         },
         "placement": {"requested": len(ir.get("components", [])), "placed": len(placed), "errors": place_errors,
                       "unplaceable": placement.get("unplaceable", [])},

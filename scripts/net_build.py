@@ -24,10 +24,10 @@ class UnionFind:
             self.parent[rb] = ra
 
 
-def _key(point):
+def _key(point, page=1):
     if isinstance(point, str):
         return ("id", point)
-    return ("pt", round(point[0], 1), round(point[1], 1))
+    return ("pt", int(page), round(point[0], 1), round(point[1], 1))
 
 
 def _near(point, segment, tolerance=NC_TOLERANCE_UNITS):
@@ -47,18 +47,21 @@ def build(geometry, scope):
     uf = UnionFind()
 
     for wire in wires:
-        points = wire.get("points", [])
-        for point in points:
-            uf.union(_key(wire["id"]), _key(point))
+        page = wire.get("page", 1)
+        for point in wire.get("points", []):
+            uf.union(_key(wire["id"]), _key(point, page))
 
     pin_members = []
     for comp in components:
+        page = comp.get("page", 1)
         for pin in comp.get("pins", []):
             position = pin.get("position", [])
             if len(position) != 2:
                 continue
-            node = _key(position)
+            node = _key(position, page)
             for wire in wires:
+                if wire.get("page", 1) != page:
+                    continue
                 if _near(position, wire):
                     uf.union(node, _key(wire["id"]))
             pin_members.append({"node": node, "component_id": comp["id"], "pin": pin["number"], "ref": comp["designator"]})
@@ -88,6 +91,9 @@ def build(geometry, scope):
                 "decision": "review" if needs_review else "auto",
             }
         )
+    nets_by_page = {}
+    for comp in components:
+        nets_by_page.setdefault(int(comp.get("page", 1)), []).append(comp.get("id", ""))
 
     for label in labels:
         if label.get("wire"):
@@ -107,12 +113,15 @@ def build(geometry, scope):
         root = uf.find(_key(wire["id"]))
         wire_nets.append({"id": wire["id"], "net": net_by_root.get(root, "")})
 
+    dense_pages = [int(p) for p in geometry.get("dense_pages", [])]
     return {
         "schema_version": "1.0",
         "nets": result_nets,
         "wire_nets": wire_nets,
         "netlabels": labels,
-        "needs_review": bool({"B1", "B2", "B3", "B5"} & failed),
+        "dense_pages": dense_pages,
+        "pins_unresolved": bool(dense_pages),
+        "needs_review": bool({"B1", "B2", "B3", "B5"} & failed) or bool(dense_pages),
     }
 
 

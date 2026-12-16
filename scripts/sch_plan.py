@@ -63,8 +63,23 @@ def _pin_map_ready(component):
     return not pin_map.get("unresolved")
 
 
+def component_page(component):
+    return int(component.get("page", 1) or 1)
+
+
+def placed_key(designator, page=1):
+    """Key for placed-pin lookups; non-first pages are prefixed so identical
+    designators on different sheets can never collide (single page unchanged)."""
+    page = int(page or 1)
+    return designator if page == 1 else "p" + str(page) + ":" + designator
+
+
+def _dense_unresolved(component):
+    return component.get("pin_geometry") == "unresolved_dense"
+
+
 def plan_placement(ir, opts=None):
-    """Place bound components on the 10-unit grid, anchored near (100, 100)."""
+    """Place bound components on the 10-unit grid per PDF page, anchored near (100, 100)."""
     opts = opts or {}
     margin = opts.get("margin", MARGIN)
     notes = []
@@ -74,33 +89,39 @@ def plan_placement(ir, opts=None):
         designator = comp.get("designator", "")
         binding = _binding_of(comp)
         if binding is None or not binding.get("library_uuid") or not binding.get("device_name"):
-            unplaceable.append({"designator": designator, "reason": "no_library_binding"})
+            unplaceable.append({"designator": designator, "page": component_page(comp), "reason": "no_library_binding"})
             continue
-        if not _pin_map_ready(comp):
-            unplaceable.append({"designator": designator, "reason": "pin_map_unresolved"})
+        if not _pin_map_ready(comp) and not _dense_unresolved(comp):
+            unplaceable.append({"designator": designator, "page": component_page(comp), "reason": "pin_map_unresolved"})
             continue
         placeable.append((comp, binding))
 
-    raw = []
+    offsets = {}
     for comp, _binding in placeable:
+        page = component_page(comp)
         position = comp.get("position") or {}
-        raw.append((snap(position.get("x", 0)), snap(position.get("y", 0))))
-    if raw:
-        offset_x = margin - min(point[0] for point in raw)
-        offset_y = margin - min(point[1] for point in raw)
-    else:
-        offset_x = offset_y = 0
+        point = (snap(position.get("x", 0)), snap(position.get("y", 0)))
+        if page not in offsets:
+            offsets[page] = {"min_x": point[0], "min_y": point[1]}
+        else:
+            offsets[page]["min_x"] = min(offsets[page]["min_x"], point[0])
+            offsets[page]["min_y"] = min(offsets[page]["min_y"], point[1])
 
     used = set()
     components = []
-    for (comp, binding), (raw_x, raw_y) in zip(placeable, raw):
-        x = raw_x + offset_x
-        y = raw_y + offset_y
+    for comp, binding in placeable:
+        page = component_page(comp)
+        position = comp.get("position") or {}
+        raw_x, raw_y = snap(position.get("x", 0)), snap(position.get("y", 0))
+        offset = offsets.get(page)
+        x = raw_x + (margin - offset["min_x"] if offset else 0)
+        y = raw_y + (margin - offset["min_y"] if offset else 0)
         designator = comp.get("designator", "")
-        while (x, y) in used:
+        while (page, x, y) in used:
             x += COLLISION_SHIFT
-            notes.append({"note": "position_collision_shifted", "designator": designator, "x": _num(x), "y": _num(y)})
-        used.add((x, y))
+            notes.append({"note": "position_collision_shifted", "designator": designator, "page": page,
+                          "x": _num(x), "y": _num(y)})
+        used.add((page, x, y))
         if comp.get("rotation"):
             notes.append({"note": "rotation_ignored", "designator": designator, "rotation": comp.get("rotation")})
         value = comp.get("value", "")
@@ -112,6 +133,7 @@ def plan_placement(ir, opts=None):
         components.append(
             {
                 "designator": designator,
+                "page": page,
                 "x": _num(x),
                 "y": _num(y),
                 "library_uuid": binding.get("library_uuid", ""),
@@ -250,10 +272,20 @@ def plan_wiring(ir, placed_pins, pin_maps):
     labelled = set()
     covered = set()
 
-    def map_for(designator):
-        entry = pin_maps.get(designator) or {}
-        mapping = entry.get("map") if isinstance(entry, dict) else None
-        return mapping or {}
+    def map_for(component):
+        designator = component.get("designator", "")
+        page = component_page(component)
+        for key in (component.get("id", ""), placed_key(designator, page), designator):
+            entry = pin_maps.get(key)
+            if isinstance(entry, dict) and isinstance(entry.get("map"), dict) and entry.get("map"):
+                return entry.get("map") or {}
+        return {}
+
+    def pins_for(designator, page):
+        key = placed_key(designator, page)
+        if key in (placed_pins or {}):
+            return (placed_pins or {}).get(key) or {}
+        return (placed_pins or {}).get(designator) or {}
 
     nets = sorted(ir.get("nets", []), key=lambda net: (str(net.get("name", "")), str(net.get("id", ""))))
     for net in nets:
@@ -277,19 +309,23 @@ def plan_wiring(ir, placed_pins, pin_maps):
         for member in members:
             component = components.get(member.get("component_id", ""), {})
             designator = component.get("designator", "")
+            page = component_page(component)
             pdf_pin = str(member.get("pin", ""))
-            mapping = map_for(designator)
+            mapping = map_for(component)
             lib_pin = mapping.get(pdf_pin)
             if lib_pin is None:
                 unwired.append(
-                    {"designator": designator, "pin": pdf_pin, "lib_pin": None, "reason": "pin_unmapped"}
+                    {"designator": designator, "page": page, "pin": pdf_pin, "lib_pin": None, "reason": "pin_unmapped"}
                 )
                 continue
             lib_pin = str(lib_pin)
-            placed = _pin_lookup(placed_pins, designator, lib_pin)
+            placed = pins_for(designator, page).get(lib_pin)
+            if placed is None and lib_pin != str(lib_pin):
+                placed = pins_for(designator, page).get(str(lib_pin))
             if placed is None:
                 unwired.append(
-                    {"designator": designator, "pin": pdf_pin, "lib_pin": lib_pin, "reason": "pin_geometry_missing"}
+                    {"designator": designator, "page": page, "pin": pdf_pin, "lib_pin": lib_pin,
+                     "reason": "pin_geometry_missing"}
                 )
                 continue
             side = placed.get("side")
@@ -298,6 +334,7 @@ def plan_wiring(ir, placed_pins, pin_maps):
                 unwired.append(
                     {
                         "designator": designator,
+                        "page": page,
                         "pin": pdf_pin,
                         "lib_pin": lib_pin,
                         "reason": "pin_side_unknown:" + str(side),
@@ -308,18 +345,20 @@ def plan_wiring(ir, placed_pins, pin_maps):
             end = (_num(start[0] + direction[0] * STUB), _num(start[1] + direction[1] * STUB))
             own_pins = {
                 (_num(pin.get("x")), _num(pin.get("y")))
-                for pin in ((placed_pins or {}).get(designator) or {}).values()
+                for pin in pins_for(designator, page).values()
             }
             if end in own_pins:
                 unwired.append(
-                    {"designator": designator, "pin": pdf_pin, "lib_pin": lib_pin, "reason": "stub_hits_pin"}
+                    {"designator": designator, "page": page, "pin": pdf_pin, "lib_pin": lib_pin,
+                     "reason": "stub_hits_pin"}
                 )
                 continue
-            previous = endpoint_net.get(end)
+            endpoint = (page, end)
+            previous = endpoint_net.get(endpoint)
             if previous is not None and previous != name:
                 conflicts.append(
                     {
-                        "endpoint": {"x": end[0], "y": end[1]},
+                        "endpoint": {"x": end[0], "y": end[1], "page": page},
                         "kept_net": previous,
                         "dropped_net": name,
                         "designator": designator,
@@ -327,23 +366,26 @@ def plan_wiring(ir, placed_pins, pin_maps):
                     }
                 )
                 unwired.append(
-                    {"designator": designator, "pin": pdf_pin, "lib_pin": lib_pin, "reason": "stub_collision"}
+                    {"designator": designator, "page": page, "pin": pdf_pin, "lib_pin": lib_pin,
+                     "reason": "stub_collision"}
                 )
                 continue
-            endpoint_net[end] = name
-            covered.add((designator, lib_pin))
+            endpoint_net[endpoint] = name
+            covered.add((designator, page, lib_pin))
             wires.append(
                 {
+                    "page": page,
                     "net": name,
                     "line": [[start[0], start[1]], [end[0], end[1]]],
                     "designator": designator,
                     "pin": lib_pin,
                 }
             )
-            if end not in labelled:
-                labelled.add(end)
+            if endpoint not in labelled:
+                labelled.add(endpoint)
                 labels.append(
                     {
+                        "page": page,
                         "net": name,
                         "x": end[0],
                         "y": end[1],
@@ -352,22 +394,33 @@ def plan_wiring(ir, placed_pins, pin_maps):
                 )
 
     # Pins that are placed but carry no net: reported, never connected to NC.
-    for designator in sorted((placed_pins or {}).keys()):
-        mapping = map_for(designator)
+    for placed_designator in sorted((placed_pins or {}).keys()):
+        designator = placed_designator
+        page = 1
+        if ":" in placed_designator and placed_designator.startswith("p"):
+            head, _, tail = placed_designator.partition(":")
+            if head[1:].isdigit():
+                page = int(head[1:])
+                designator = tail
+        mapping = map_for({"designator": designator, "page": page})
         inverse = {str(lib): pdf for pdf, lib in mapping.items()}
-        for lib_pin in sorted(((placed_pins or {}).get(designator) or {}).keys(), key=str):
-            if (designator, str(lib_pin)) in covered:
+        for lib_pin in sorted(((placed_pins or {}).get(placed_designator) or {}).keys(), key=str):
+            if (designator, page, str(lib_pin)) in covered:
                 continue
             unwired.append(
                 {
                     "designator": designator,
+                    "page": page,
                     "pin": inverse.get(str(lib_pin), ""),
                     "lib_pin": str(lib_pin),
                     "reason": "no_net",
                 }
             )
 
-    unwired.sort(key=lambda row: (row.get("designator", ""), str(row.get("lib_pin") or ""), row.get("reason", "")))
+    unwired.sort(
+        key=lambda row: (row.get("page", 1), row.get("designator", ""), str(row.get("lib_pin") or ""),
+                         row.get("reason", ""))
+    )
     return {"wires": wires, "labels": labels, "unwired_pins": unwired, "conflicts": conflicts}
 
 

@@ -1,9 +1,9 @@
 ---
 name: pdf-sch-converter
-description: 在本机具备嘉立创 EDA 专业版客户端 CLI（4.1.118 及以上、提供 open/invoke/session 命令与 Source API 写链路）时，把适用范围内（单页矢量 PDF、嵌入文本层、正交布线、标准位号与符号）的原理图全自动转换为可编辑工程；CLI 不可用或版本不足时按能力条件降级为可导入文本或 IR 导出，超出范围显式降级为校对清单或直接拒绝。唤醒说法：把这个PDF原理图转成嘉立创的原理图；PDF里的电路图能不能变成能编辑的嘉立创工程；我有一份旧图纸，帮我导入到嘉立创EDA；把这份datasheet里的参考电路转成.eprj3工程；识别这个PDF里的位号和网络，生成嘉立创原理图；PDF转立创原理图/转sch/转eprj3；Convert this PDF schematic into a JLCEDA (EasyEDA) schematic；Turn this PDF circuit diagram into an editable .eprj3 project；Extract components and nets from this PDF and build a JLCEDA schematic；Import this PDF schematic into 嘉立创EDA；PDF to EasyEDA schematic converter。不触发：PDF转Word/图片、纯文本摘要、PCB布局、ERC/仿真、KiCad工程、扫描件。
-description_zh: 面向适用范围内单页矢量 PDF（含文本层）的全自动原理图转换：规则优先，本机客户端 CLI 可用时经 Source API 写入可编辑工程并独立回读校验，CLI 不可用时显式降级为可导入文本或 IR 导出，超出范围输出人工校对清单，不伪装成功。
-description_en: Fully automatic conversion of in-scope single-page vector PDF schematics with embedded text into editable JLCEDA (EasyEDA Pro) projects through the desktop client CLI Source API when it is available, with rule-first decisions, independent netlist readback verification, and explicit capability-conditional degradation to importable text or IR export.
-version: 0.2.0
+description: 在本机具备嘉立创 EDA 专业版客户端 CLI（4.1.118 及以上、提供 open/invoke/session 命令与 Source API 写链路）时，把适用范围内（1 至 16 页矢量 PDF、每页嵌入文本层、正交布线、标准位号与符号）的原理图全自动转换为可编辑多页工程；密集小字号图纸按页提取元件清单、不伪造引脚与网络并进校对清单；CLI 不可用或版本不足时按能力条件降级为可导入文本或 IR 导出，超出范围显式降级为校对清单或直接拒绝。唤醒说法：把这个PDF原理图转成嘉立创的原理图；PDF里的电路图能不能变成能编辑的嘉立创工程；我有一份旧图纸，帮我导入到嘉立创EDA；把这份datasheet里的参考电路转成.eprj3工程；识别这个PDF里的位号和网络，生成嘉立创原理图；PDF转立创原理图/转sch/转eprj3；多页PDF原理图转换；Convert this PDF schematic into a JLCEDA (EasyEDA) schematic；Turn this PDF circuit diagram into an editable .eprj3 project；Extract components and nets from this PDF and build a JLCEDA schematic；Import this PDF schematic into 嘉立创EDA；PDF to EasyEDA schematic converter。不触发：PDF转Word/图片、纯文本摘要、PCB布局、ERC/仿真、KiCad工程、扫描件。
+description_zh: 面向适用范围内多页矢量 PDF（每页含文本层）的全自动原理图转换：规则优先，本机客户端 CLI 可用时经 Source API 按页写入同一工程的可编辑多页原理图并独立回读校验，密集页诚实降级为元件清单与校对项，CLI 不可用时显式降级为可导入文本或 IR 导出，超出范围输出人工校对清单，不伪装成功。
+description_en: Fully automatic conversion of in-scope multi-page (1-16 pages) vector PDF schematics with embedded text on every page into editable JLCEDA (EasyEDA Pro) projects through the desktop client CLI Source API when available (one schematic page per PDF page), with rule-first decisions, dense-page truthful degradation to component inventory plus review items, independent netlist readback verification, and explicit capability-conditional degradation to importable text or IR export.
+version: 0.3.0
 author: 汪工（老汪）
 allowed-tools: Bash Read Write Edit Glob
 metadata:
@@ -13,7 +13,7 @@ metadata:
 
 # PDF 原理图转嘉立创可编辑工程
 
-本技能在明确定义的适用范围（单页矢量 PDF、嵌入文本层、正交布线、标准位号与符号）内，可将原理图全自动转换为嘉立创 EDA 可编辑工程；能否生成可编辑工程取决于本机能力：客户端 CLI 可用且版本不低于 4.1.118 时走 Source API 写入链路，否则按能力条件显式降级为可导入文本或 IR 导出。对不满足范围的输入，会显式降级为校对清单或直接拒绝，不伪装成功，也不保证任意图纸 100% 还原。
+本技能在明确定义的适用范围（1 至 16 页矢量 PDF、每页嵌入文本层、正交布线、标准位号与符号）内，可将原理图全自动转换为嘉立创 EDA 可编辑多页工程（每个 PDF 页对应工程内一个原理图图页）；能否生成可编辑工程取决于本机能力：客户端 CLI 可用且版本不低于 4.1.118 时走 Source API 写入链路，否则按能力条件显式降级为可导入文本或 IR 导出。密集 A3 小字号页（中位字号缩放系数低于 0.75）只提取元件清单（位号、值、封装、类别），引脚几何与网络不靠猜测伪造，标 unresolved_dense 并进校对清单；对不满足范围的输入，会显式降级为校对清单或直接拒绝，不伪装成功，也不保证任意图纸 100% 还原。
 
 ## 触发条件
 
@@ -24,7 +24,7 @@ metadata:
 
 1. 先运行 probe_env.py 生成本机能力报告 env.json（schema 1.1）：只记录 cli_command 基名、cli_source 分类、client_version、cli_commands 命令清单与能力位，不记录任何绝对路径。
 2. 客户端低于 4.1.118 或不提供 open/invoke/session 命令时，cli-source 后端 preflight 失败（退出码 3），auto 链自动尝试 standard-json、ir-only，此时可编辑工程验收项 B2 标 NOT PASS。
-3. Python 3.9+ 为标准库路径；PyMuPDF 为推荐增强依赖，缺失时脚本使用内置受控解析并在 extractor 字段显式标注，不静默伪装。安装方式见 requirements.txt。
+3. Python 3.9+ 为标准库路径；PyMuPDF 为推荐增强依赖（多页、旋转页与真实 CAD 导出 PDF 必须安装，缺失时内置受控解析只适用于单页简单矢量 PDF，在 extractor 字段显式标注，不静默伪装）。安装方式见 requirements.txt。
 
 ## 硬规则
 
@@ -65,7 +65,7 @@ python scripts/run_case.py --case case01_simple_rc --backend auto --decision-mod
 4. 完整范围判定：scope_check.py --stage all 逐条判定 13 项（D1 只看 CLI 是否可用），产出 scope_report.json。
 5. 符号解析与网络：symbol_resolve.py --mode table 先产出符号表结果 symbol_refs.json；env.cli 为真时再以 --mode api 经 CLI 检索系统库做确定性绑定与 pin_map（退出码 0/3/4 都不中断流水线）；net_build.py 产出 netlist_candidate.json。
 6. 决策与装配：llm_io.py 产出 llm_decisions.json；ir_build.py 产出 design_ir.json 并在末尾校验 IR 字段约定。
-7. 写入与校验：write_backend.py 按 cli-source → standard-json → ir-only 顺序写工程并产出 backend_report.json（只写 write_ok，b2_pass 恒为 null）；verify_roundtrip.py 产出 verify_report.json（b2_pass 唯一权威）；review_sheet.py 产出 review.md 与 review.json。
+7. 写入与校验：write_backend.py 按 cli-source → standard-json → ir-only 顺序写工程并产出 backend_report.json（只写 write_ok，b2_pass 恒为 null）；cli-source 在同一工程内按 PDF 页数创建对应原理图页，按元件页归属落位/取引脚/布线，并逐页激活导出 Protel2 网表合并回读；verify_roundtrip.py 产出 verify_report.json（b2_pass 唯一权威）；review_sheet.py 产出 review.md 与 review.json。密集页允许部分写入（已绑定元件落位、其余列为 unplaceable 与校对项），write_ok 为真但 degraded 与 b2_pass=false 如实标注。
 8. 复现汇总：run_case.py 逐案例执行并在 --collect 模式汇总 summary.json 与全自动成功率。
 
 ## 中间产物
@@ -76,13 +76,13 @@ raw.json → geometry.json → scope_report.json → symbol_refs.json / netlist_
 
 - 输出目录由 --out 显式指定；证据与报告内的相对路径一律以 --out 为基准（backend_report.relative_to = "out_dir"）。
 - 证据只记录摘要：脱敏后的命令、退出码、信封摘要、模型名称与版本、预期与实测结果；force-llm 证据单独放 evidence/a5/。
-- cli-source 的独立回读来自工程自身导出的 Protel2 网表，落盘为 <out>/<run_id>_cli/netlist_protel2.txt（脱敏后保存并附 sha256）。
+- cli-source 的独立回读来自工程自身导出的 Protel2 网表，按页激活后逐页导出并合并落盘为 <out>/<run_id>_cli/netlist_protel2.txt（脱敏后保存并附 sha256）。
 - review.md 必出；无待确认项时首行为固定文案“本次无待确认项（适用范围全自动）”。
 
 ## 降级与失败
 
-- 硬失败退出码 2：非矢量、无文本层、加密、损坏、多页；只写范围报告。
-- 软降级退出码 0：正则未命中、前缀与几何冲突、符号表外、歧义网络；产出尽力而为工程，校对清单非空，degraded 为 true。
+- 硬失败退出码 2：非矢量、任一页无文本层、加密、损坏、页数超过 16 页；只写范围报告。
+- 软降级退出码 0：正则未命中、前缀与几何冲突、符号表外、歧义网络、密集页（pins 未解析，仅元件清单）与多页未全自动项；产出尽力而为工程，校对清单非空，degraded 为 true。
 - 后端降级退出码 3：指定后端不可用（无 CLI、版本不足、命令缺失、符号绑定未解）时写 backend_report 并把 skipped 记入校对清单；auto 模式按 cli-source、standard-json、ir-only 顺序切换并标 degraded；每个 skipped 项带 code 与 kind。
 - 接口失败退出码 4：CLI 信封 ok:false 或调用超时；auto 链继续尝试下一个后端。
 - 约定违规与程序错误退出码 5：design_ir 违反字段约定或出现非 BackendError 异常，立即终止 auto 链并停止流水线。

@@ -42,7 +42,9 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
             confidence_source = "rule"
         confidence = 1.0 if confidence_source == "rule" else float(decision.get("confidence", 0.0))
         symbol_class = decision.get("symbol_class") or prefix_class(ref) or "unknown"
-        needs_review = bool(decision.get("needs_review") or symbol.get("needs_review"))
+        pin_geometry = comp.get("pin_geometry", "")
+        dense_unresolved = pin_geometry == "unresolved_dense"
+        needs_review = bool(decision.get("needs_review") or symbol.get("needs_review") or dense_unresolved)
         rule_ready = confidence_source == "rule" and confidence >= 1.0 and not needs_review
         gate = bool(scope.get("scope_in")) and rule_ready
         decision_value = "auto" if rule_ready else "review"
@@ -50,8 +52,11 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         components.append(
             {
                 "id": comp.get("id", ""),
+                "page": int(comp.get("page", 1) or 1),
                 "designator": ref,
                 "value": comp.get("value", ""),
+                "package": comp.get("package", ""),
+                "pin_geometry": pin_geometry,
                 "symbol_class": symbol_class,
                 "confidence": confidence,
                 "confidence_source": confidence_source,
@@ -125,7 +130,26 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
             )
             next_id += 1
 
-    if netlist.get("needs_review"):
+    dense_pages = [int(p) for p in netlist.get("dense_pages", [])]
+    if dense_pages:
+        by_page = {}
+        for comp in components:
+            by_page.setdefault(int(comp.get("page", 1)), []).append(comp.get("designator", ""))
+        for page in dense_pages:
+            refs = by_page.get(page, [])
+            review_items.append(
+                {
+                    "id": "rv" + str(next_id),
+                    "kind": "pins",
+                    "ref": "page" + str(page),
+                    "severity": "high",
+                    "reason": "dense_page_pin_geometry_unresolved: " + str(len(refs))
+                    + " components on page " + str(page) + " have no extracted pin/net connectivity",
+                    "evidence": "geometry.json dense_pages",
+                }
+            )
+            next_id += 1
+    if netlist.get("needs_review") and not dense_pages:
         review_items.append(
             {
                 "id": "rv" + str(next_id),
@@ -144,6 +168,7 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         wires.append(
             {
                 "id": wire["id"],
+                "page": int(wire.get("page", 1) or 1),
                 "points": wire["points"],
                 "net": wire_net_map.get(wire["id"], ""),
                 "confidence": 1.0,
@@ -159,10 +184,11 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         netlabels.append(
             {
                 "id": label.get("id", ""),
+                "page": int(label.get("page", 1) or 1),
                 "kind": label.get("kind", "netlabel"),
                 "name": label.get("name", ""),
                 "position": {"x": position[0], "y": position[1]},
-                "wire": label.get("wire", ""),
+                "wire": label.get("wire") or "",
             }
         )
 
@@ -175,7 +201,10 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         degradation_kind = "model"
     else:
         degradation_kind = "none"
-    degraded = bool(failed_ids) or bool(review_items) or bool(symbols.get("degraded")) or bool(llm.get("candidate_only"))
+    degraded = (
+        bool(failed_ids) or bool(review_items) or bool(symbols.get("degraded"))
+        or bool(llm.get("candidate_only")) or bool(dense_pages)
+    )
 
     all_auto = (
         bool(scope.get("scope_in"))
@@ -186,7 +215,11 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
     ir = {
         "schema_version": "1.1",
         "run_id": run_id,
-        "source": {"file": "schematic.pdf", "pages": 1, "extractor": "see raw.json"},
+        "source": {
+            "file": "schematic.pdf",
+            "pages": len(geometry.get("pages", [1])),
+            "extractor": "see raw.json",
+        },
         "units": {"kind": "sch", "per_unit": "10mil", "scale": 1.0},
         "scope_result": {
             "scope_version": scope.get("scope_version", ""),

@@ -15,6 +15,7 @@ from _common import (
     DESIGNATOR_PATTERN,
     DESIGNATOR_RE,
     GRID_UNITS,
+    MAX_PAGES,
     NC_TOLERANCE_UNITS,
     RULE_VERSION,
     SCOPE_VERSION,
@@ -90,13 +91,27 @@ def file_checks(pdf):
         hard.append("A3")
     if info["encrypted"]:
         hard.append("A3")
+    pages = info["pages"]
+    facts = info.get("page_facts") or []
     a1_parts = {
-        "pages": info["pages"],
+        "pages": pages,
+        "max_pages": MAX_PAGES,
         "text_operators": info["text_operators"],
         "vector_operators": info["vector_operators"],
         "image_only": info["image_only"],
     }
-    a1_ok = info["pages"] == 1 and info["text_operators"] > 0 and info["vector_operators"] > 0 and not info["image_only"]
+    if facts:
+        # Multi-page rule: every page must carry its own text layer and vector
+        # drawing operators; a text-free or image-only page is a hard failure.
+        no_text = [row["page"] for row in facts if int(row.get("text_chars", 0)) <= 0]
+        no_vector = [row["page"] for row in facts if int(row.get("vector_items", 0)) <= 0]
+        a1_parts.update({"per_page": len(facts), "pages_without_text": no_text,
+                         "pages_without_vector": no_vector})
+        a1_ok = 1 <= pages <= MAX_PAGES and len(facts) == pages and not no_text and not no_vector \
+            and not info["image_only"]
+    else:
+        a1_ok = 1 <= pages <= MAX_PAGES and info["text_operators"] > 0 and info["vector_operators"] > 0 \
+            and not info["image_only"]
     if not a1_ok:
         hard.append("A1")
     hard = sorted(set(hard))

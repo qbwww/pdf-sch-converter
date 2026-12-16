@@ -1,5 +1,16 @@
 # 变更说明
 
+## 0.3.0
+
+- 多页支持（1..16 页）：A1 从「单页」放宽为「1..16 页且每页含文本层与矢量图元」，逐页判定并写入 scope_report.file_facts；PDF 内容流解压修正真实 PDF（stream 结尾无换行）与字体/CMap 流跳过；PyMuPDF 提取器重写为按页产出 text_spans/vector_paths（带 page 字段，处理 /Rotate 页面旋转矩阵与 rect/dot/polygon/curve 分类），单页夹具恢复 100% golden。
+- 逐页隔离：geometry_normalize 按页独立归一，id 带页前缀（p{n}_cN / p{n}_wN），坐标与连通不跨页泄漏；net_build 的 union-find 以 (page,x,y) 为键；ir/plan/backend 全链路携带 page，多页写入同一工程时为每个 PDF 页创建一个原理图（Schematic1 / Schematic1_1 / Schematic2…），元件落位、getGeometry、布线、逐页激活导出 Protel2 网表后合并落盘与回读校验。
+- 密集页诚实降级：中位字号缩放系数 k < 0.75 的页面（如 A3 横向 4–5pt 小字号 CAD 导出）不再盲目提取引脚/网络，改为元件清单模式（位号+值+封装+前缀推断轮廓签名，pins=[]，pin_geometry=unresolved_dense）；封装 token（C0402/R0603 等）不再误认位号，值提取按「同行优先、其次下方」评分；ir_build 强制 needs_review 并为每页生成 high 级 pins 校对项，provenance.degraded=true。
+- 写入后端适配密集页部分写入：存在 unresolved_dense 时 preflight 只要求至少 1 个已绑定元件可落位；未绑定项进 placement.unplaceable 与校对清单；密集页元件只放符号本体不布线，write_ok=true 但 degraded=true、b2_pass 仍由 verify_report 判定为 false，缺失位号如实记 designator_missing。
+- 符号绑定修正：symbol_resolve 的计划表/关键词归属/几何响应统一以元件 id 为键（跨页或同页重名位号不窜用），关键词检索按 ≤20 个/批分次 invoke 避免单请求超时；表模式携带 package/page/pin_geometry；pin_maps 在计划器与后端以元件 id 优先（兼容位号键）。
+- 夹具回归修复：钢板/极板检测恢复按垂直极板限定并使用成对相似长度、与位号轴对齐的判定，长导线不再撑大符号体框；多边形符号只吸收与多边形相邻的条状笔画；C1 等电容不再把邻近电阻的值或 30 单位导线当作自身引脚/极板。selftest --fixtures 四项全绿（unit/idempotency/bad_pdf/fixtures）。
+- 文档与版本同步至 0.3.0：SKILL.md、README.md、references/pdf-extract-scope.md（A1 多页与密集页）、write-backends.md（逐页建页/网表逐页导出合并/部分写入）、ir-schema.md（page/package/pin_geometry/unresolved_dense）、library-mapping.md（id 键与分批检索）；规则版本 scope-rules-v3、范围版本 v0.3-13。
+- 真机实测：D133CBS-RiscV-KunLun-Pi-原理图.pdf（7 页 A3 /Rotate 90，153 元件清单）写入工程 pdf-sch-d133cbs，7 个图页全部创建，format validate 7/7 通过，35 个唯一绑定元件落位，逐页网表合并回读 35 位号与落位一致，b2_pass=false 且校对清单 267 项逐项可查。
+
 ## 0.2.0
 
 - 写入后端按真机 4.1.128 的 Source API 重写 cli-source：独立 headless 会话内 createProject → openProject →（无页才）createSchematic → sch_SourcePrimitiveComponent.add（≤25/批）→ waitForPersistReady → 逐器件 sch_SourcePin.getGeometry → 网标法布线（每脚外伸 30 单位 + addNetLabel，≤60/批）→ open/activate 图页 → waitForAllDocsConsistent → sch_Netlist.getNetlist('Protel2')。新增 scripts/cli_bridge.py（唯一 CLI I/O 层：open/invoke/session close --destroy，信封取 stdout 末行 JSON 并查顶层 ok，证据只写摘要与相对文件名）与 scripts/sch_plan.py（纯函数 plan_placement / build_pin_map / plan_wiring，离线可单测、同输入字节一致）。

@@ -12,10 +12,10 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
 {
   "schema_version": "1.1",
   "run_id": "case01-run001",
-  "source": {"file": "schematic.pdf", "pages": 1, "extractor": "stdlib-simple-pdf-v1"},
+  "source": {"file": "schematic.pdf", "pages": 1, "extractor": "pymupdf-2.2"},
   "units": {"kind": "sch", "per_unit": "10mil", "scale": 1.0},
   "scope_result": {
-    "scope_version": "v0.2-13",
+    "scope_version": "v0.3-13",
     "scope_in": true,
     "mode": "full_auto",
     "failed_ids": [],
@@ -23,8 +23,11 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
   },
   "components": [{
     "id": "c1",
+    "page": 1,
     "designator": "R1",
     "value": "10k",
+    "package": "0603",
+    "pin_geometry": "",
     "symbol_class": "resistor",
     "confidence": 1.0,
     "confidence_source": "rule",
@@ -56,13 +59,15 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
     "human_actions": [],
     "model_runs": [],
     "backend": "",
-    "rule_version": "scope-rules-v2",
+    "rule_version": "scope-rules-v3",
     "full_auto_pass": false
   }
 }
 ```
 
 字段纪律：confidence_source 只能是 rule 或 llm。rule 来源的 confidence 必须为 1.0，不写 0.99 之类的伪概率；llm 来源的 confidence 取模型输出并保留原值。decision 只能是 auto、review 或 candidate_only。chosen_candidate 为 null 是合法状态；supplierId 不得由脚本生成；supplier_id、library_binding、pin_map 缺省为 null 表示未绑定。ID 按阅读顺序稳定编号，时间戳只允许出现在证据文件，不进入装配结果，以保证重复执行逐字节一致。
+
+多页与密集页字段：components/wires/netlabels 顶层对象均带 `page`（1 起）；`source.pages` 为 PDF 总页数。常规页元件 `pin_geometry` 为空串（缺省，引脚几何已提取）；密集页元件 `pin_geometry` 为 `unresolved_dense`、`pins` 为空数组、`symbol_verified` 为 false，值/封装来自标签块，轮廓签名由位号前缀确定性推断（如 R→rect_2pin、C→parallel_2pin、U→rect_multipin）。密集页元件可只有 library_binding 而无 pin_map（pin_map 为空 map 或 null），此类元件只落位符号本体，不进入布线；ir_build 强制其 needs_review=true、decision=review、auto_accept_gate=false，并为每个密集页生成一条 `kind="pins"`、`severity="high"`、`ref="page<N>"` 的 review_item，同时 provenance.degraded=true。多页写入后回读时，未落位元件如实产生 designator_missing diff，b2_pass 保持 false。
 
 library_binding 只在 symbol_resolve.py --mode api 拿到唯一解时写入：library_uuid、device_name、symbol_uuid、supplier_id、footprint 取自系统库响应，keyword 与 selection_basis 记录判定依据（single_winner、same_symbol）。pin_map 形如 {"map": {pdf_pin: lib_pin}, "basis": "number" | "semantic_name", "unresolved": [...]}；二极管、LED、三极管只认语义引脚名，禁止按左右位置或编号猜极性；unresolved 非空时该器件不进入写入。
 

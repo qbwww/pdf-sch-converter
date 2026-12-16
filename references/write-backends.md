@@ -6,7 +6,7 @@
 
 | 后端 | 前置条件 | editable_project | verifiable | b2_pass | 降级标记 |
 |---|---|---:|---:|---|---|
-| cli-source | 客户端 4.1.118+，CLI 提供 open/invoke/session，符号库绑定全部唯一解，pin_map 全部可解 | true | true | 由 verify_report.json 定 | 前置不满足退出 3 |
+| cli-source | 客户端 4.1.118+，CLI 提供 open/invoke/session；常规图纸要求符号库绑定全部唯一解且 pin_map 全部可解；存在 unresolved_dense 密集页时允许部分写入（至少 1 个已绑定元件可落位） | true | true | 由 verify_report.json 定 | 前置不满足退出 3；部分写入 degraded=true |
 | standard-json | 无 | false | false | 恒为 false（diffs 记 backend_unverifiable） | degraded 为 true |
 | ir-only | 无 | false | false | 恒为 false（diffs 记 backend_unverifiable） | degraded 为 true |
 
@@ -18,11 +18,12 @@ b2_pass 的唯一权威是 verify_report.json：b2_pass = write_ok and verifiabl
 
 一次写入只开一个独立 headless 会话（open --headless true），在 try/finally 中保证 session close --session --destroy，绝不触碰用户已打开的会话。调用顺序：
 
-1. 会话内一次能力探针与落位（invoke#1，元件 ≤25/批）：`typeof eda.xxx.yyy === 'function'` 逐项探测 → dmt_Project.createProject → waitForReady → openProject → waitForReady → dmt_Schematic.getAllSchematicsInfo（仅在工程无图页时才 createSchematic，用其返回的 uuid 匹配选取图页）→ sch_SourcePrimitiveComponent.add（libraryUuid + name + x + y + designator + properties{Value,Comment}）→ sch_SourceDocument.waitForPersistReady → 逐器件 sch_SourcePin.getGeometry。
-2. Python 侧纯函数计划（scripts/sch_plan.py）：plan_placement 把已绑定器件对齐到 10 单位网格并锚定到边距；build_pin_map 建立 PDF 引脚号到库引脚号的映射；plan_wiring 用网标法为每个已连引脚生成 30 单位外伸短线加端点网标。
-3. 会话内一次布线（invoke#2，操作 ≤60/批）：sch_SourcePrimitiveWire.add({line, net}) 与 sch_SourcePrimitiveAttribute.addNetLabel({net, x, y, rotation})。
-4. 会话内一次导出（invoke#3）：waitForPersistReady → dmt_EditorControl.openDocument(pageUuid) → waitForDocumentReady → activateDocument → sch_Document.waitForAllDocsConsistent → sch_Netlist.getNetlist('Protel2')。网表文本由 Python 落盘为 `<out>/<run_id>_cli/netlist_protel2.txt`（脱敏后保存并附 sha256）。
-5. 会话关闭后可选门：cli_commands 含 format 时对落盘的 .esch2 调用 `format validate --file`，结果写进 backend_report.format_validate，失败记为 format_validate_failed。
+1. 会话内一次能力探针与落位（invoke#1，元件 ≤25/批）：`typeof eda.xxx.yyy === 'function'` 逐项探测 → dmt_Project.createProject → waitForReady → openProject → waitForReady → dmt_Schematic.getAllSchematicsInfo → 需要时 createSchematic 补足到 `source.pages` 个图页（每个 PDF 页对应一个 schematic，新页名为 P1；按名称自然序映射为第 1..N 页并记入 identity.pages）→ sch_SourcePrimitiveComponent.add（按元件 page 选择对应 schematicName/pageName，传 libraryUuid + name + x + y + designator + properties{Value,Comment}）→ sch_SourceDocument.waitForPersistReady → 逐器件 sch_SourcePin.getGeometry（同页对应 schematicName/pageName；引脚表键为第 1 页用位号本身、其它页用 `p<page>:<位号>`）。
+2. Python 侧纯函数计划（scripts/sch_plan.py）：plan_placement 按 PDF 页分别计算最小偏移，把已绑定器件对齐到 10 单位网格并锚定到边距，碰撞检测按 (page,x,y) 判定，输出元件带 page；build_pin_map 建立 PDF 引脚号到库引脚号的映射；plan_wiring 用网标法为每个已连引脚生成本页内 30 单位外伸短线加端点网标，端点碰撞与网标去重按 (page,x,y) 隔离。pin_maps 以元件 id 优先（兼容位号键），跨页重名位号不会互相串用引脚映射。
+3. 会话内一次布线（invoke#2，操作 ≤60/批）：按 wire/label 的 page 选择对应图页，sch_SourcePrimitiveWire.add({line, net}) 与 sch_SourcePrimitiveAttribute.addNetLabel({net, x, y, rotation})。
+4. 会话内一次导出（invoke#3）：waitForPersistReady → 逐个图页 dmt_EditorControl.openDocument(pageUuid) → waitForDocumentReady → activateDocument（记录 openedPages）→ sch_Document.waitForAllDocsConsistent → 逐页激活后调用 sch_Netlist.getNetlist('Protel2')（该接口只导出当前激活文档），把各页网表文本按页序拼接后由 Python 落盘为 `<out>/<run_id>_cli/netlist_protel2.txt`（脱敏后保存并附 sha256），页清单记入 netlist_pages。
+5. 会话关闭后可选门：cli_commands 含 format 时对每页落盘的 .esch2 调用 `format validate --file`，逐页汇总进 backend_report.format_validate，任一页失败记为 format_validate_failed。
+6. 密集页/部分写入：IR 中存在 pin_geometry=unresolved_dense 的元件时，preflight 只要求至少 1 个已绑定元件可落位；未绑定元件不进工程，记入 placement.unplaceable 与校对清单。此类元件无引脚可布线（pins=[]），被落位时仅放置符号本体，backend_report.degraded=true、degradation_kind=write_partial，回读时缺失位号如实记为 designator_missing，b2_pass=false。常规（非 dense）图纸仍要求全部元件绑定且 pin_map 可解，否则 preflight 退出 3。
 
 库索引在 headless 会话冷启动后需要 1 至 3 秒就绪，落位与库检索的 JS 统一先等待 lib_Device.search 可用（最多约 12 秒），超时报 EDA_LIBRARY_NOT_READY（按后端不可用处理）。
 
@@ -41,8 +42,8 @@ Source API 的**存在性**在运行时探测，**签名**不是运行时发现�
 | dmt_Project.createProject | (friendlyName, projectName, undefined, undefined, description) → 工程 uuid；重名返回空 | 建工程 |
 | dmt_Project.openProject | (projectId) → 布尔 | 打开工程 |
 | dmt_Project.waitForReady | (projectId) | 工程就绪屏障 |
-| dmt_Schematic.getAllSchematicsInfo | () → [{uuid, name, page: [{name, uuid}]}] | 选图页 |
-| dmt_Schematic.createSchematic | () → 原理图 uuid | 工程无图页时建页 |
+| dmt_Schematic.getAllSchematicsInfo | () → [{uuid, name, page: [{name, uuid}]}] | 选图页/页映射 |
+| dmt_Schematic.createSchematic | () → 原理图 uuid（新 schematic 含单个 P1 页） | 为每个 PDF 页补建图页 |
 | sch_SourcePrimitiveComponent.add | ({projectId, schematicName, pageName, libraryUuid, name, x, y, designator, properties: {Value, Comment}}) → {ok, value: {primitiveId, designator}} | 落位（name 为库器件名，不可为空） |
 | sch_SourceDocument.waitForPersistReady | ({projectId}) → {ok, value: {waitedMs, pendingDocs}} | 落盘屏障 |
 | sch_SourcePin.getGeometry | ({projectId, schematicName, pageName, primitiveId}) → [{pinNumber, pinName, x, y, side}] | 引脚坐标唯一来源 |
