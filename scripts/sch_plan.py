@@ -22,7 +22,12 @@ from _common import REFERENCES_DIR, dump_json, emit, fail, load_json, resolve_in
 GRID = 10
 STUB = 30
 MARGIN = 100
-COLLISION_SHIFT = 40
+SHEET_WIDTH = 1170          # EasyEDA Pro A4 schematic frame, 10 mil units
+SHEET_HEIGHT = 825
+PT_TO_UNIT = 100.0 / 72.0   # 1 PDF point = 1/72 inch = 100/72 units of 10 mil
+COLLISION_GAP = 10
+DEFAULT_EXTENT = (-20, -10, 20, 10)
+MAX_SHIFT_RINGS = 120
 SIDE_DIRECTION = {"left": (-1, 0), "right": (1, 0), "top": (0, 1), "bottom": (0, -1)}
 SEMANTIC_CLASSES = ("diode", "led", "transistor")
 SCHEMA_VERSION = "1.0"
@@ -78,13 +83,76 @@ def _dense_unresolved(component):
     return component.get("pin_geometry") == "unresolved_dense"
 
 
+def _page_sizes(ir):
+    sizes = {}
+    for row in (ir.get("source") or {}).get("page_sizes") or []:
+        if not isinstance(row, dict):
+            continue
+        width, height = row.get("width"), row.get("height")
+        if isinstance(width, (int, float)) and isinstance(height, (int, float)) and width > 0 and height > 0:
+            sizes[int(row.get("page", len(sizes) + 1) or 1)] = (float(width), float(height))
+    return sizes
+
+
+def _page_fit(width, height):
+    """Uniform scale + centring of a PDF page onto the A4 sheet frame."""
+    scale = min(SHEET_WIDTH / width, SHEET_HEIGHT / height)
+    return scale, (SHEET_WIDTH - width * scale) / 2.0, (SHEET_HEIGHT - height * scale) / 2.0
+
+
+def _symbol_extent(comp):
+    """Symbol bounding box relative to its anchor: (x1, y1, x2, y2)."""
+    raw = comp.get("symbol_bbox")
+    if isinstance(raw, dict):
+        try:
+            x1, y1, x2, y2 = float(raw["x1"]), float(raw["y1"]), float(raw["x2"]), float(raw["y2"])
+        except (KeyError, TypeError, ValueError):
+            x1 = y1 = x2 = y2 = 0.0
+        if x2 > x1 and y2 > y1:
+            return (x1, y1, x2, y2)
+    return DEFAULT_EXTENT
+
+
+def _overlaps(a, b, gap=COLLISION_GAP):
+    return not (a[2] + gap <= b[0] or b[2] + gap <= a[0] or a[3] + gap <= b[1] or b[3] + gap <= a[1])
+
+
+def _shift_candidates():
+    """Grid offsets in non-decreasing Euclidean distance, deterministic order."""
+    yield (0, 0)
+    ring = 1
+    while ring <= MAX_SHIFT_RINGS:
+        points = []
+        for ix in range(-ring, ring + 1):
+            for iy in range(-ring, ring + 1):
+                if max(abs(ix), abs(iy)) == ring:
+                    points.append((ix * GRID, iy * GRID))
+        points.sort(key=lambda d: (d[0] * d[0] + d[1] * d[1], d[0], d[1]))
+        for offset in points:
+            yield offset
+        ring += 1
+
+
 def plan_placement(ir, opts=None):
-    """Place bound components on the 10-unit grid per PDF page, anchored near (100, 100)."""
+    """Place bound components close to their PDF page positions.
+
+    EasyEDA Pro schematic coordinates are 10 mil units with the origin at the
+    bottom-left of the A4 sheet frame (1170 x 825) and Y pointing up, while PDF
+    display coordinates are top-left based with Y pointing down.  A PDF page
+    with a known size is mapped onto the sheet frame (x scaled by 1170/W, y
+    flipped and scaled by 825/H); pages without size information fall back to
+    a per-page cluster flipped in Y and scaled by 100/72 units per point.
+    When the library symbol bounding box is known the symbol body is centred
+    on the PDF position; overlapping symbols are moved by the smallest grid
+    offset that keeps COLLISION_GAP units of clearance.
+    """
     opts = opts or {}
     margin = opts.get("margin", MARGIN)
     notes = []
-    placeable = []
     unplaceable = []
+    placeable = []
+    sizes = _page_sizes(ir)
+    page_extents = {}
     for comp in ir.get("components", []):
         designator = comp.get("designator", "")
         binding = _binding_of(comp)
@@ -95,33 +163,75 @@ def plan_placement(ir, opts=None):
             unplaceable.append({"designator": designator, "page": component_page(comp), "reason": "pin_map_unresolved"})
             continue
         placeable.append((comp, binding))
-
-    offsets = {}
-    for comp, _binding in placeable:
         page = component_page(comp)
         position = comp.get("position") or {}
-        point = (snap(position.get("x", 0)), snap(position.get("y", 0)))
-        if page not in offsets:
-            offsets[page] = {"min_x": point[0], "min_y": point[1]}
-        else:
-            offsets[page]["min_x"] = min(offsets[page]["min_x"], point[0])
-            offsets[page]["min_y"] = min(offsets[page]["min_y"], point[1])
+        raw_x, raw_y = float(position.get("x", 0) or 0), float(position.get("y", 0) or 0)
+        box = page_extents.setdefault(page, [raw_x, raw_y, raw_x, raw_y])
+        box[0] = min(box[0], raw_x)
+        box[1] = min(box[1], raw_y)
+        box[2] = max(box[2], raw_x)
+        box[3] = max(box[3], raw_y)
 
-    used = set()
+    layout_pages = []
+    for page in sorted({component_page(comp) for comp, _ in placeable}):
+        if page in sizes:
+            width, height = sizes[page]
+            scale, offset_x, offset_y = _page_fit(width, height)
+            layout_pages.append({
+                "page": page, "mode": "page_fit",
+                "pdf_size": [_num(width), _num(height)], "sheet_size": [SHEET_WIDTH, SHEET_HEIGHT],
+                "scale": round(scale, 4), "offset": [round(offset_x, 2), round(offset_y, 2)],
+            })
+        else:
+            layout_pages.append({"page": page, "mode": "cluster_fit", "margin": _num(margin),
+                                 "scale": round(PT_TO_UNIT, 4)})
+
+    placed_by_page = {}
     components = []
     for comp, binding in placeable:
         page = component_page(comp)
         position = comp.get("position") or {}
-        raw_x, raw_y = snap(position.get("x", 0)), snap(position.get("y", 0))
-        offset = offsets.get(page)
-        x = raw_x + (margin - offset["min_x"] if offset else 0)
-        y = raw_y + (margin - offset["min_y"] if offset else 0)
+        raw_x, raw_y = float(position.get("x", 0) or 0), float(position.get("y", 0) or 0)
+        extent = _symbol_extent(comp)
+        center_dx = (extent[0] + extent[2]) / 2.0
+        center_dy = (extent[1] + extent[3]) / 2.0
+        page_fit = page in sizes
+        if page_fit:
+            width, height = sizes[page]
+            scale, offset_x, offset_y = _page_fit(width, height)
+            target_x = offset_x + raw_x * scale
+            target_y = offset_y + (height - raw_y) * scale
+        else:
+            min_x, min_y, max_x, max_y = page_extents[page]
+            target_x = margin + (raw_x - min_x) * PT_TO_UNIT
+            target_y = margin + (max_y - raw_y) * PT_TO_UNIT
+        anchor_x = snap(target_x - center_dx)
+        anchor_y = snap(target_y - center_dy)
+        boxes = placed_by_page.setdefault(page, [])
+        chosen = None
+        for dx, dy in _shift_candidates():
+            x, y = anchor_x + dx, anchor_y + dy
+            box = (x + extent[0], y + extent[1], x + extent[2], y + extent[3])
+            if page_fit:
+                if box[0] < 0 or box[1] < 0 or box[2] > SHEET_WIDTH or box[3] > SHEET_HEIGHT:
+                    continue
+            elif x < margin or y < margin:
+                continue
+            if any(_overlaps(box, other) for other in boxes):
+                continue
+            chosen = (x, y, box)
+            break
+        if chosen is None:
+            x, y = anchor_x, anchor_y
+            box = (x + extent[0], y + extent[1], x + extent[2], y + extent[3])
+        else:
+            x, y, box = chosen
+        boxes.append(box)
         designator = comp.get("designator", "")
-        while (page, x, y) in used:
-            x += COLLISION_SHIFT
+        if x != anchor_x or y != anchor_y:
             notes.append({"note": "position_collision_shifted", "designator": designator, "page": page,
+                          "target_x": _num(anchor_x), "target_y": _num(anchor_y),
                           "x": _num(x), "y": _num(y)})
-        used.add((page, x, y))
         if comp.get("rotation"):
             notes.append({"note": "rotation_ignored", "designator": designator, "rotation": comp.get("rotation")})
         value = comp.get("value", "")
@@ -148,6 +258,11 @@ def plan_placement(ir, opts=None):
         "project_name": project_name(ir.get("run_id", "")),
         "schematic_title": SCHEMATIC_TITLE,
         "description": "pdf-sch-converter generated schematic",
+        "layout": {
+            "coordinate_system": "schematic_x_right_y_up",
+            "sheet": {"width": SHEET_WIDTH, "height": SHEET_HEIGHT},
+            "pages": layout_pages,
+        },
         "components": components,
         "unplaceable": unplaceable,
         "notes": notes,

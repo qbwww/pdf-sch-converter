@@ -216,7 +216,7 @@ SEARCH_JS_HEAD = cli_bridge.SURFACE_SEARCH_JS + cli_bridge.LIB_READY_JS + "const
 
 GEOMETRY_JS_HEAD = cli_bridge.SURFACE_GEOMETRY_JS + cli_bridge.LIB_READY_JS + "const syms = __CLI__.args.symbols;\nconst out = {};\n" \
     "if (!__libState.ok) return { __lib: __libState };\n" \
-    "for (const s of syms) {\n  try {\n    const g = await eda.lib_Symbol.getGeometry(s.symbolUuid, s.libraryUuid);\n    const pins = (g && g.pins) || [];\n    out[s.key] = { ok: true, pins: pins.map(p => ({ pinNumber: String(p.pinNumber === undefined ? '' : p.pinNumber), pinName: String(p.pinName === undefined ? '' : p.pinName), side: p.side || '' })) };\n  } catch (e) {\n    out[s.key] = { ok: false, error: String(e) };\n  }\n}\nreturn out;\n"
+    "for (const s of syms) {\n  try {\n    const g = await eda.lib_Symbol.getGeometry(s.symbolUuid, s.libraryUuid);\n    const pins = (g && g.pins) || [];\n    const bb = g && (g.fullBBox || g.bodyBBox);\n    const bbox = bb && [bb.minX, bb.minY, bb.maxX, bb.maxY].every(v => typeof v === 'number' && isFinite(v))\n      ? { x1: bb.minX, y1: bb.minY, x2: bb.maxX, y2: bb.maxY } : null;\n    out[s.key] = { ok: true, pins: pins.map(p => ({ pinNumber: String(p.pinNumber === undefined ? '' : p.pinNumber), pinName: String(p.pinName === undefined ? '' : p.pinName), side: p.side || '' })), bbox: bbox };\n  } catch (e) {\n    out[s.key] = { ok: false, error: String(e) };\n  }\n}\nreturn out;\n"
 
 
 def bind_items(result, table, env, evidence_dir, client_version, package):
@@ -390,6 +390,12 @@ def bind_items(result, table, env, evidence_dir, client_version, package):
             continue
         ref = item.get("id") or item["ref"]
         response = geometry_responses.get(ref) or {}
+        bbox = response.get("bbox") if isinstance(response, dict) else None
+        if isinstance(bbox, dict):
+            item["symbol_bbox"] = {
+                "x1": round(float(bbox["x1"]), 3), "y1": round(float(bbox["y1"]), 3),
+                "x2": round(float(bbox["x2"]), 3), "y2": round(float(bbox["y2"]), 3),
+            }
         if not response.get("ok") or not response.get("pins"):
             item["pin_map"] = None
             pin_map_source[ref] = "placed_geometry"

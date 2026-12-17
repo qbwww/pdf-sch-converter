@@ -1,5 +1,12 @@
 # 变更说明
 
+## 0.4.0
+
+- 布局对齐 PDF 原理图：`sch_plan.plan_placement` 重写坐标映射。原实现把 PDF 显示坐标（左上原点、y 向下）直接当作嘉立创原理图坐标传入 `sch_SourcePrimitiveComponent.add`，而专业版原理图坐标系为 A4 图框 1170×825 个 10 mil 单位、原点在图框左下、**y 向上**，导致生成原理图相对 PDF 上下镜像。现改为：`geometry.json` 从 raw 的 `page_facts` 透传 `page_sizes`（`[{page,width,height}]`）→ `ir_build` 写入 `source.page_sizes`；`plan_placement` 对每页等比缩放并居中贴合 A4 图框（`s = min(1170/W, 825/H)`、`ox=(1170−W·s)/2`、`oy=(825−H·s)/2`、`x_sch = ox + x_pdf·s`、`y_sch = oy + (H − y_pdf)·s`），不再把 PDF 顶部的元件翻到原理图底部；缺页尺寸的旧 IR 回落为按页聚类、翻转 Y 并以 100/72 单位/点缩放。输出新增 `layout` 元数据（coordinate_system=schematic_x_right_y_up、sheet 1170×825、pages.mode=page_fit/cluster_fit、scale/offset）。
+- 符号包围盒居中与重叠避让：`symbol_resolve --mode api` 的 `lib_Symbol.getGeometry` 响应同时采集 `fullBBox/bodyBBox` 为 `symbol_bbox`（`{x1,y1,x2,y2}`，符号自身坐标系、10 mil 单位、相对锚点），经 symbol_refs.json 进 `design_ir.components[].symbol_bbox`（可选字段，旧 IR 兼容）。`plan_placement` 以包围盒中心对齐 PDF 位置计算锚点（`add` 的 x/y 是器件锚点而非外形中心），并对同页已放符号做包围盒碰撞检测：重叠时按欧氏距离从小到大枚举 10 单位网格偏移，取第一个保持 `COLLISION_GAP=10` 间隙且不越出图框的位置，notes 记 `position_collision_shifted`（含 target_x/target_y 与落点 x/y）；无包围盒时用保守默认半宽 20、半高 10。保持相对位置不变的前提下，密集小间距元件不再重叠堆叠且顺序不变。
+- 文档与规则同步：SKILL.md 版本 0.4.0，description 补充布局对齐能力，硬规则 3 增加「包围盒仅用于居中/避让，不用于推断引脚号或极性」，修正硬规则 6 中残留的「多页」硬失败表述（1–16 页属范围内）；references/pdf-extract-scope.md 修正坐标约定（raw/geometry 为显示坐标，写入阶段映射到 y 向上原理图坐标）；write-backends.md 更新 plan_placement、`sch_SourcePrimitiveComponent.add` 锚点说明与 `lib_Symbol.getGeometry` 返回字段；ir-schema.md 增加 page_sizes 与 symbol_bbox 字段说明；library-mapping.md 说明 symbol_bbox 仅用于布局。
+- 自测与实测：selftest 新增 page_fit 的 Y 翻转/坐标/元数据断言、cluster_fit 元数据断言与包围盒 COLLISION_GAP 断言，`selftest --selftest --fixtures` 四项（unit/idempotency/bad_pdf/fixtures）全绿。真机 case01（4.1.128）：R1/C1 按 PDF 位置落入 A4 图框（layout mode=page_fit、scale=1.95、offset=[0,22.5]），落位 2/2、导线 4、网标 4、回读 pass=true、b2_pass=true、full_auto_pass=true、review 0 项。真机 D133CBS-RiscV-KunLun-Pi（7 页 /Rotate 90，842×595pt→A4）：全部已绑定元件均有 symbol_bbox 并按 page_fit 落位（scale=1.3866、offset=[1.26,0]），密集 R 群经包围盒避让后保持原有上下顺序（notes 记 position_collision_shifted）；7 页全部创建、format validate 7/7 通过（0 error、7 warning、7 info）、placement_matches_netlist=true；未绑定项仍为 unplaceable，`b2_pass=false` 如实降级（本机系统库检索返回的绑定数在多次重跑间有波动：首轮 35 项、复测 14 项，技能从未绑定项一律不写工程）。
+
 ## 0.3.0
 
 - 多页支持（1..16 页）：A1 从「单页」放宽为「1..16 页且每页含文本层与矢量图元」，逐页判定并写入 scope_report.file_facts；PDF 内容流解压修正真实 PDF（stream 结尾无换行）与字体/CMap 流跳过；PyMuPDF 提取器重写为按页产出 text_spans/vector_paths（带 page 字段，处理 /Rotate 页面旋转矩阵与 rect/dot/polygon/curve 分类），单页夹具恢复 100% golden。

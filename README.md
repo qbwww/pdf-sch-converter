@@ -6,7 +6,7 @@
 
 - 赛道：AI Agent 赛道
 - 项目起始：2026-12-15
-- 当前版本：0.3.0（见 CHANGELOG.md）
+- 当前版本：0.4.0（见 CHANGELOG.md）
 
 ---
 
@@ -18,7 +18,7 @@
 
 ### 1.2 核心功能
 
-开发 WorkBuddy Agent Skill「pdf-sch-converter」，在明确定义的适用范围内将 1 至 16 页矢量 PDF 原理图自动转换为嘉立创 EDA 可编辑多页工程（每个 PDF 页对应一个原理图图页），输出位号、连线与网络均可编辑的原理图。脚本逐页提取文本与图形信息，自动识别位号、元件类别与网络连通并生成工程；对密集 A3 小字号图纸只提取元件清单（位号/值/封装）并把引脚与网络标为未解析进校对清单，不伪造连接；对不满足条件的输入明确提示并要求人工确认，不伪装成功。
+开发 WorkBuddy Agent Skill「pdf-sch-converter」，在明确定义的适用范围内将 1 至 16 页矢量 PDF 原理图自动转换为嘉立创 EDA 可编辑多页工程（每个 PDF 页对应一个原理图图页），输出位号、连线与网络均可编辑的原理图。脚本逐页提取文本与图形信息，自动识别位号、元件类别与网络连通并生成工程，布局按 PDF 页面坐标对齐嘉立创原理图（A4 图框 1170×825、y 向上，整页等比居中映射并翻转 Y；库符号按包围盒居中，重叠时最小网格避让）；对密集 A3 小字号图纸只提取元件清单（位号/值/封装）并把引脚与网络标为未解析进校对清单，不伪造连接；对不满足条件的输入明确提示并要求人工确认，不伪装成功。
 
 ### 1.3 EDA 接入
 
@@ -76,7 +76,7 @@
 | 退出码 | 含义 | 触发位置 |
 |---|---|---|
 | 0 | 成功（含软降级：校对清单非空、degraded=true） | 全部脚本 |
-| 2 | 输入或文件级硬失败（非矢量、无文本层、加密、损坏、多页），只写范围报告 | scope_check / run_case |
+| 2 | 输入或文件级硬失败（非矢量、任一页无文本层、加密、损坏、页数超过 16 页），只写范围报告 | scope_check / run_case |
 | 3 | 指定后端不可用（无 CLI、版本低于 4.1.118、命令缺失、符号绑定未解）；auto 链换下一个后端 | write_backend / symbol_resolve --mode api |
 | 4 | 外部接口失败（CLI 信封 ok:false 或超时）；auto 链换下一个后端 | write_backend / symbol_resolve --mode api |
 | 5 | design_ir 违反字段约定或出现非 BackendError 的程序异常；立即终止 auto 链并停止流水线 | ir_build / write_backend / run_case |
@@ -94,7 +94,7 @@ b2_pass 的唯一权威是 verify_report.json：b2_pass = write_ok and verifiabl
 | case03_ic_decouple | 受控矢量 PDF，IC 去耦（U1 8 脚、C1 100n、C2 10u） | 离线 golden 一致；真机 U1 无型号无法绑定，进校对清单 | 离线通过，真机降级 |
 | case02b_prefix_conflict | 前缀与几何类别冲突 | 范围内判定失败（C2），软降级，校对清单非空 | 通过（evidence/case02b_prefix_conflict） |
 | 负向案例 bad_malformed.pdf | 损坏 PDF | 退出码 2，只写范围报告，不生成工程 | 通过（evidence/bad_scope.json） |
-| D133CBS-RiscV-KunLun-Pi-原理图.pdf | 真实 7 页 A3 横向、/Rotate 90、密集小字号 CAD 导出（4.4/4.6pt） | 7 页对应 7 个原理图页，元件清单 153 项；系统库唯一绑定 35 项落位，其余 118 项 unplaceable；format validate 7/7 通过；回读网表 35 个位号与落位一致；b2_pass=false，校对清单逐项列出（7 个密集页 pins high、缺位号 100 项、范围项与符号项） | 真机部分通过（输出目录 `../../tmp/d133cbs_out`，工程 `Documents/LCEDA-Pro/projects/pdf-sch-d133cbs`） |
+| D133CBS-RiscV-KunLun-Pi-原理图.pdf | 真实 7 页 A3 横向、/Rotate 90、密集小字号 CAD 导出（4.4/4.6pt） | 7 页对应 7 个原理图页，元件清单 153 项；已绑定元件按 PDF 坐标等比映射落入 A4 图框（scale=1.3866、offset=[1.26,0]，Y 向上翻转），包围盒居中并在密集群做最小网格避让；系统库唯一绑定落位、其余 unplaceable（绑定数随本机系统库检索返回波动：首轮 35 项、复测 14 项）；format validate 7/7 通过；回读 placement_matches_netlist=true；b2_pass=false，校对清单逐项列出 | 真机部分通过（输出目录 `../../tmp/d133cbs_layout_out3`，工程 `Documents/LCEDA-Pro/projects/pdf-sch-d133cbslayout3`） |
 
 ---
 

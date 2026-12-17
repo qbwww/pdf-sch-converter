@@ -19,7 +19,7 @@ b2_pass 的唯一权威是 verify_report.json：b2_pass = write_ok and verifiabl
 一次写入只开一个独立 headless 会话（open --headless true），在 try/finally 中保证 session close --session --destroy，绝不触碰用户已打开的会话。调用顺序：
 
 1. 会话内一次能力探针与落位（invoke#1，元件 ≤25/批）：`typeof eda.xxx.yyy === 'function'` 逐项探测 → dmt_Project.createProject → waitForReady → openProject → waitForReady → dmt_Schematic.getAllSchematicsInfo → 需要时 createSchematic 补足到 `source.pages` 个图页（每个 PDF 页对应一个 schematic，新页名为 P1；按名称自然序映射为第 1..N 页并记入 identity.pages）→ sch_SourcePrimitiveComponent.add（按元件 page 选择对应 schematicName/pageName，传 libraryUuid + name + x + y + designator + properties{Value,Comment}）→ sch_SourceDocument.waitForPersistReady → 逐器件 sch_SourcePin.getGeometry（同页对应 schematicName/pageName；引脚表键为第 1 页用位号本身、其它页用 `p<page>:<位号>`）。
-2. Python 侧纯函数计划（scripts/sch_plan.py）：plan_placement 按 PDF 页分别计算最小偏移，把已绑定器件对齐到 10 单位网格并锚定到边距，碰撞检测按 (page,x,y) 判定，输出元件带 page；build_pin_map 建立 PDF 引脚号到库引脚号的映射；plan_wiring 用网标法为每个已连引脚生成本页内 30 单位外伸短线加端点网标，端点碰撞与网标去重按 (page,x,y) 隔离。pin_maps 以元件 id 优先（兼容位号键），跨页重名位号不会互相串用引脚映射。
+2. Python 侧纯函数计划（scripts/sch_plan.py）：plan_placement 按页把 PDF 坐标映射进嘉立创原理图坐标系（10 mil 单位、原点在图框左下、**y 向上**、A4 图框 1170×825）：有 `source.page_sizes` 时等比缩放并居中贴合图框（`s = min(1170/W, 825/H)`、`ox = (1170 − W·s)/2`、`oy = (825 − H·s)/2`，`x = ox + x_pdf·s`、`y = oy + (H − y_pdf)·s`，保持 PDF 宽高比不拉伸），无页尺寸时按页聚类并做 Y 翻转与 100/72 单位/点缩放（边界 100 起）；元件带 `symbol_bbox`（来自 lib_Symbol.getGeometry 的 fullBBox，符号自身坐标系、单位 10 mil）时按包围盒中心对齐 PDF 位置，再对齐 10 单位网格并保持在图框内；落位前对同页已放符号做包围盒碰撞检测（间距 COLLISION_GAP=10），重叠时取欧氏距离最小的网格偏移并在 notes 记 position_collision_shifted，输出 layout 元数据（coordinate_system=schematic_x_right_y_up、sheet 1170×825、pages.mode=page_fit/cluster_fit）。无包围盒时按默认半宽 20、半高 10 保守避让。build_pin_map 建立 PDF 引脚号到库引脚号的映射；plan_wiring 用网标法为每个已连引脚生成本页内 30 单位外伸短线加端点网标，端点碰撞与网标去重按 (page,x,y) 隔离。pin_maps 以元件 id 优先（兼容位号键），跨页重名位号不会互相串用引脚映射。
 3. 会话内一次布线（invoke#2，操作 ≤60/批）：按 wire/label 的 page 选择对应图页，sch_SourcePrimitiveWire.add({line, net}) 与 sch_SourcePrimitiveAttribute.addNetLabel({net, x, y, rotation})。
 4. 会话内一次导出（invoke#3）：waitForPersistReady → 逐个图页 dmt_EditorControl.openDocument(pageUuid) → waitForDocumentReady → activateDocument（记录 openedPages）→ sch_Document.waitForAllDocsConsistent → 逐页激活后调用 sch_Netlist.getNetlist('Protel2')（该接口只导出当前激活文档），把各页网表文本按页序拼接后由 Python 落盘为 `<out>/<run_id>_cli/netlist_protel2.txt`（脱敏后保存并附 sha256），页清单记入 netlist_pages。
 5. 会话关闭后可选门：cli_commands 含 format 时对每页落盘的 .esch2 调用 `format validate --file`，逐页汇总进 backend_report.format_validate，任一页失败记为 format_validate_failed。
@@ -44,7 +44,7 @@ Source API 的**存在性**在运行时探测，**签名**不是运行时发现�
 | dmt_Project.waitForReady | (projectId) | 工程就绪屏障 |
 | dmt_Schematic.getAllSchematicsInfo | () → [{uuid, name, page: [{name, uuid}]}] | 选图页/页映射 |
 | dmt_Schematic.createSchematic | () → 原理图 uuid（新 schematic 含单个 P1 页） | 为每个 PDF 页补建图页 |
-| sch_SourcePrimitiveComponent.add | ({projectId, schematicName, pageName, libraryUuid, name, x, y, designator, properties: {Value, Comment}}) → {ok, value: {primitiveId, designator}} | 落位（name 为库器件名，不可为空） |
+| sch_SourcePrimitiveComponent.add | ({projectId, schematicName, pageName, libraryUuid, name, x, y, designator, properties: {Value, Comment}}) → {ok, value: {primitiveId, designator}} | 落位（name 为库器件名，不可为空；x/y 是器件锚点而非外形中心，需结合 fullBBox 计算） |
 | sch_SourceDocument.waitForPersistReady | ({projectId}) → {ok, value: {waitedMs, pendingDocs}} | 落盘屏障 |
 | sch_SourcePin.getGeometry | ({projectId, schematicName, pageName, primitiveId}) → [{pinNumber, pinName, x, y, side}] | 引脚坐标唯一来源 |
 | sch_SourcePrimitiveWire.add | ({projectId, schematicName, pageName, line, net}) → {ok} | 外伸短线 |
@@ -55,7 +55,7 @@ Source API 的**存在性**在运行时探测，**签名**不是运行时发现�
 | sch_Document.waitForAllDocsConsistent | ({timeoutMs}) → {ok, timeout} | 文档一致屏障 |
 | sch_Netlist.getNetlist | ('Protel2') → 网表文本 | 独立回读来源 |
 | lib_Device.search | (keyword, undefined, undefined, undefined, limit, page) → [{name, supplierId, symbolUuid, footprintName, libraryUuid}] | 系统库检索 |
-| lib_Symbol.getGeometry | (symbolUuid, libraryUuid) → {pins: [{pinNumber, pinName, side}]} | 库符号引脚 |
+| lib_Symbol.getGeometry | (symbolUuid, libraryUuid) → {fullBBox, bodyBBox, pins: [{pinNumber, pinName, side}], textAnchors} | 库符号引脚与包围盒（布局对齐/避让） |
 | sys_FileSystem.getProjectsPaths | () → [工程根目录] | 定位 .esch2 做 format validate（可选） |
 
 等待屏障用途不同，不可互换：等待落盘（waitForPersistReady）、文档一致（waitForAllDocsConsistent）、文档就绪（waitForDocumentReady）、工程就绪（waitForReady）。禁止用固定 sleep 代替屏障。

@@ -66,6 +66,7 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
                 "needs_review": needs_review,
                 "symbol_ref": symbol.get("symbol_ref"),
                 "library_binding": symbol.get("library_binding"),
+                "symbol_bbox": symbol.get("symbol_bbox"),
                 "pin_map": symbol.get("pin_map"),
                 "library_candidates": symbol.get("library_candidates", []),
                 "chosen_candidate": None,
@@ -218,6 +219,7 @@ def build(geometry, scope, symbols, llm, netlist, run_id):
         "source": {
             "file": "schematic.pdf",
             "pages": len(geometry.get("pages", [1])),
+            "page_sizes": geometry.get("page_sizes", []),
             "extractor": "see raw.json",
         },
         "units": {"kind": "sch", "per_unit": "10mil", "scale": 1.0},

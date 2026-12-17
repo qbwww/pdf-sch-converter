@@ -1,9 +1,9 @@
 ---
 name: pdf-sch-converter
-description: 在本机具备嘉立创 EDA 专业版客户端 CLI（4.1.118 及以上、提供 open/invoke/session 命令与 Source API 写链路）时，把适用范围内（1 至 16 页矢量 PDF、每页嵌入文本层、正交布线、标准位号与符号）的原理图全自动转换为可编辑多页工程；密集小字号图纸按页提取元件清单、不伪造引脚与网络并进校对清单；CLI 不可用或版本不足时按能力条件降级为可导入文本或 IR 导出，超出范围显式降级为校对清单或直接拒绝。唤醒说法：把这个PDF原理图转成嘉立创的原理图；PDF里的电路图能不能变成能编辑的嘉立创工程；我有一份旧图纸，帮我导入到嘉立创EDA；把这份datasheet里的参考电路转成.eprj3工程；识别这个PDF里的位号和网络，生成嘉立创原理图；PDF转立创原理图/转sch/转eprj3；多页PDF原理图转换；Convert this PDF schematic into a JLCEDA (EasyEDA) schematic；Turn this PDF circuit diagram into an editable .eprj3 project；Extract components and nets from this PDF and build a JLCEDA schematic；Import this PDF schematic into 嘉立创EDA；PDF to EasyEDA schematic converter。不触发：PDF转Word/图片、纯文本摘要、PCB布局、ERC/仿真、KiCad工程、扫描件。
-description_zh: 面向适用范围内多页矢量 PDF（每页含文本层）的全自动原理图转换：规则优先，本机客户端 CLI 可用时经 Source API 按页写入同一工程的可编辑多页原理图并独立回读校验，密集页诚实降级为元件清单与校对项，CLI 不可用时显式降级为可导入文本或 IR 导出，超出范围输出人工校对清单，不伪装成功。
-description_en: Fully automatic conversion of in-scope multi-page (1-16 pages) vector PDF schematics with embedded text on every page into editable JLCEDA (EasyEDA Pro) projects through the desktop client CLI Source API when available (one schematic page per PDF page), with rule-first decisions, dense-page truthful degradation to component inventory plus review items, independent netlist readback verification, and explicit capability-conditional degradation to importable text or IR export.
-version: 0.3.0
+description: 在本机具备嘉立创 EDA 专业版客户端 CLI（4.1.118 及以上、提供 open/invoke/session 命令与 Source API 写链路）时，把适用范围内（1 至 16 页矢量 PDF、每页嵌入文本层、正交布线、标准位号与符号）的原理图全自动转换为可编辑多页工程；按 PDF 页面坐标对齐原理图布局（翻转 Y 轴、按图框比例映射、库符号包围盒居中与重叠避让）；密集小字号图纸按页提取元件清单、不伪造引脚与网络并进校对清单；CLI 不可用或版本不足时按能力条件降级为可导入文本或 IR 导出，超出范围显式降级为校对清单或直接拒绝。唤醒说法：把这个PDF原理图转成嘉立创的原理图；PDF里的电路图能不能变成能编辑的嘉立创工程；我有一份旧图纸，帮我导入到嘉立创EDA；把这份datasheet里的参考电路转成.eprj3工程；识别这个PDF里的位号和网络，生成嘉立创原理图；PDF转立创原理图/转sch/转eprj3；多页PDF原理图转换；Convert this PDF schematic into a JLCEDA (EasyEDA) schematic；Turn this PDF circuit diagram into an editable .eprj3 project；Extract components and nets from this PDF and build a JLCEDA schematic；Import this PDF schematic into 嘉立创EDA；PDF to EasyEDA schematic converter。不触发：PDF转Word/图片、纯文本摘要、PCB布局、ERC/仿真、KiCad工程、扫描件。
+description_zh: 面向适用范围内多页矢量 PDF（每页含文本层）的全自动原理图转换：规则优先，本机客户端 CLI 可用时经 Source API 按页写入同一工程的可编辑多页原理图并独立回读校验，按 PDF 页面坐标对齐原理图布局（Y 轴翻转、图框比例映射、库符号包围盒居中与重叠避让），密集页诚实降级为元件清单与校对项，CLI 不可用时显式降级为可导入文本或 IR 导出，超出范围输出人工校对清单，不伪装成功。
+description_en: Fully automatic conversion of in-scope multi-page (1-16 pages) vector PDF schematics with embedded text on every page into editable JLCEDA (EasyEDA Pro) projects through the desktop client CLI Source API when available (one schematic page per PDF page), with rule-first decisions, layout aligned to the PDF page coordinates (flipped Y, page-fit onto the sheet frame, symbol bounding-box centring and overlap avoidance), dense-page truthful degradation to component inventory plus review items, independent netlist readback verification, and explicit capability-conditional degradation to importable text or IR export.
+version: 0.4.0
 author: 汪工（老汪）
 allowed-tools: Bash Read Write Edit Glob
 metadata:
@@ -30,10 +30,10 @@ metadata:
 
 1. CLI 命令与选项来自 `--help` 解析（probe_env.py 每次运行现场解析版本横幅与 Commands 块），禁止把 help 输出写死成固定命令；Source API 方法存在性在调用前用 `typeof` 探针逐项检查，缺失按不可用归类（退出码 3），方法签名以 4.1.128 实测固化于 references/write-backends.md（版本边界见该文件）。
 2. 所有 CLI 会话只经 cli_bridge.py 打开：`open --headless true` → `invoke --session --code-file --timeout` → `session close --session --destroy`；try/finally 保证关闭且销毁自己开的会话，绝不触碰用户已开的会话。
-3. 引脚坐标只读官方几何接口（落位后读 sch_SourcePin.getGeometry，库符号读 lib_Symbol.getGeometry），不自算、不按左右位置猜极性；符号绑定只接受确定性过滤后的唯一解，0 个或歧义一律进校对清单并标 degraded，绝不编造料号或供应商编号。
+3. 引脚坐标只读官方几何接口（落位后读 sch_SourcePin.getGeometry，库符号读 lib_Symbol.getGeometry），不自算、不按左右位置猜极性；布局坐标来自 PDF 页面坐标与图框比例（Y 轴翻转、原点图框左下、y 向上），符号包围盒取自 lib_Symbol.getGeometry.fullBBox 仅用于居中与避让，不用于推断引脚号或极性；符号绑定只接受确定性过滤后的唯一解，0 个或歧义一律进校对清单并标 degraded，绝不编造料号或供应商编号。
 4. 每个 CLI 信封的顶层 ok 必须逐个检查，原始响应摘要与代码留证；证据文件只写摘要与相对文件名，不写盘符、安装路径或 URL。
 5. 低置信、范围外、冲突项必须进校对清单，不得静默定死；符号 pin_map 解不出属高危项。
-6. 文件级硬失败（非矢量、无文本层、加密、损坏、多页）退出码 2，只写范围报告，禁止生成中间产物或工程。
+6. 文件级硬失败（非矢量、任一页无文本层、加密、损坏、页数超过 16 页）退出码 2，只写范围报告，禁止生成中间产物或工程。
 7. 空校对清单只是全自动通过的必要条件之一，必须与范围内、回读通过、人工标注一致、无降级无模型兜底无重试合取才成立。
 8. 所有脚本按自身位置解析路径，调用时工作目录任意；产物同输入同参数重跑字节一致（selftest 连跑两次整个输出目录逐字节一致；夹具回归固定 standard-json 并显式 `--offline`，把 LCEDA_PRO_CLI 指向不存在路径，全程不打开客户端会话）。
 9. design_ir.json 违反字段约定、或出现未归类的程序异常，一律退出码 5 立即终止自动链，不降级、不换后端。
@@ -65,7 +65,7 @@ python scripts/run_case.py --case case01_simple_rc --backend auto --decision-mod
 4. 完整范围判定：scope_check.py --stage all 逐条判定 13 项（D1 只看 CLI 是否可用），产出 scope_report.json。
 5. 符号解析与网络：symbol_resolve.py --mode table 先产出符号表结果 symbol_refs.json；env.cli 为真时再以 --mode api 经 CLI 检索系统库做确定性绑定与 pin_map（退出码 0/3/4 都不中断流水线）；net_build.py 产出 netlist_candidate.json。
 6. 决策与装配：llm_io.py 产出 llm_decisions.json；ir_build.py 产出 design_ir.json 并在末尾校验 IR 字段约定。
-7. 写入与校验：write_backend.py 按 cli-source → standard-json → ir-only 顺序写工程并产出 backend_report.json（只写 write_ok，b2_pass 恒为 null）；cli-source 在同一工程内按 PDF 页数创建对应原理图页，按元件页归属落位/取引脚/布线，并逐页激活导出 Protel2 网表合并回读；verify_roundtrip.py 产出 verify_report.json（b2_pass 唯一权威）；review_sheet.py 产出 review.md 与 review.json。密集页允许部分写入（已绑定元件落位、其余列为 unplaceable 与校对项），write_ok 为真但 degraded 与 b2_pass=false 如实标注。
+7. 写入与校验：write_backend.py 按 cli-source → standard-json → ir-only 顺序写工程并产出 backend_report.json（只写 write_ok，b2_pass 恒为 null）；cli-source 在同一工程内按 PDF 页数创建对应原理图页，布局按 PDF 页面坐标与 A4 图框（1170×825、y 向上）映射对齐，按元件页归属落位（包围盒居中、重叠最小网格避让）/取引脚/布线，并逐页激活导出 Protel2 网表合并回读；verify_roundtrip.py 产出 verify_report.json（b2_pass 唯一权威）；review_sheet.py 产出 review.md 与 review.json。密集页允许部分写入（已绑定元件落位、其余列为 unplaceable 与校对项），write_ok 为真但 degraded 与 b2_pass=false 如实标注。
 8. 复现汇总：run_case.py 逐案例执行并在 --collect 模式汇总 summary.json 与全自动成功率。
 
 ## 中间产物

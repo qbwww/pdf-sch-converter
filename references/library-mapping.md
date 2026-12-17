@@ -25,7 +25,7 @@ R 到 resistor，C 到 capacitor，L 到 inductor，D 到 diode，LED 到 led，
 3. 确定性过滤：候选必须同时满足非空 symbolUuid、非空 libraryUuid、非空 supplierId；通过类别 include/exclude 正则（名称与封装分别匹配）；封装含 package token；名称或封装含值 token；关键词含 package 时名称也须含 package。过滤后按 supplierId、名称排序。
 4. 写入侧补充：检索按 `search_%02d` 分批，每次 invoke 最多 20 个去重关键词，结果按 keyword 合并；避免上百个关键词塞进单次 invoke 触发请求超时。计划表与几何结果以元件 id（几何对象唯一编号）为键，位号仅作展示，跨页或同页重复位号不会互相覆盖绑定。表模式输出同步携带 package/page/pin_geometry 字段，供 api 模式按元件生成关键词与审核清单。
 4. 唯一解才绑定：恰好 1 个候选记 single_winner；多候选但 symbolUuid 唯一记 same_symbol 并取 supplierId 最小；0 个记 library_no_match；多个不同 symbolUuid 记 library_ambiguous。后两者都进校对清单，不写 library_binding。
-5. pin_map：用 lib_Symbol.getGeometry 取库符号引脚名。数量或编号集合相等且非极性类别取编号恒等；diode、led、transistor 只按 pin_name_aliases 与 rule_semantic_roles 做语义名映射（库符号编号可能相反），库引脚名无法对齐时判 pin_unmatched，绝不按左右位置猜极性；解不出属高危项（review high）且该器件不写入工程。
+5. pin_map：用 lib_Symbol.getGeometry 取库符号引脚名。数量或编号集合相等且非极性类别取编号恒等；diode、led、transistor 只按 pin_name_aliases 与 rule_semantic_roles 做语义名映射（库符号编号可能相反），库引脚名无法对齐时判 pin_unmatched，绝不按左右位置猜极性；解不出属高危项（review high）且该器件不写入工程。同一几何响应里的 fullBBox/bodyBBox 写入 item.symbol_bbox（{x1,y1,x2,y2}，10 mil 单位，相对锚点），仅用于 plan_placement 的居中与重叠避让，绝不用于引脚号或极性判断。
 6. 证据：检索与几何查询各一次 invoke，代码文件与信封摘要写入 --evidence-dir（默认 <out 目录>/symbol_api_evidence，run_case 传 <out>/evidence/symbol_api）。
 
 候选结果中的 supplierId、uuid、name、footprint 原样保留，来自真实响应；查询失败返回空绑定并把 degraded 设为 true。禁止任何形式的料号编造：脚本不生成占位供应商编号，不把符号名当料号，不把示例值写进生产数据。未选中候选时 chosen_candidate 保持 null，由人工在 EDA 中选择。

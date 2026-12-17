@@ -6,13 +6,13 @@
 
 raw.json 顶层含 schema_version、source、extractor、pages、encrypted、text_spans、vector_paths、image_only、file_checks、page_facts。page_facts 为逐页事实数组 [{page, text_chars, vector_items, image_items, rotated, width, height}]。text_spans 每项含 text、bbox（x0,y0,x1,y1）、size、font、page。vector_paths 每项含 kind（segment / rect / dot / polygon / curve）、points、page、closed、filled。
 
-坐标换算：PDF 原点在左下，原理图坐标原点取左上，换算为 y_sch = page_height - y_pdf。带 /Rotate 的页面先把文本 bbox 与图元坐标经页面旋转矩阵转成显示坐标，再参与换算。长度单位约定 1 PDF 点 = 1 原理图单位（10 mil），网格为 10 单位。几何判定的 NC 邻近容差为 1.0 单位（即 10 mil）。
+坐标约定：raw.json 与 geometry.json 一律使用**显示坐标**（原点在页面左上、x 向右、y 向下），带 /Rotate 的页面由提取器先经页面旋转矩阵转成显示坐标再输出，几何归一不再做 Y 翻转；单位为 PDF 点。写入阶段由 `sch_plan.plan_placement` 映射到嘉立创 EDA 原理图坐标系（10 mil 单位、原点在 A4 图框左下、x 向右、**y 向上**、图框 1170×825）：已知页尺寸时等比缩放并居中贴合 A4 图框：`s = min(1170/W, 825/H)`、`ox = (1170 − W·s)/2`、`oy = (825 − H·s)/2`，`x_sch = ox + x_pdf·s`、`y_sch = oy + (H − y_pdf)·s`（PDF 顶部的元件落在原理图高 Y 处，宽高比不变）；未知页尺寸时回落为按页聚类 `x = 100 + (x_pdf − min_x) × 100/72`、`y = 100 + (max_y − y_pdf) × 100/72`。1 PDF 点 = 1/72 英寸 = 100/72 个 10 mil 单位。几何判定的 NC 邻近容差为 1.0 单位（即 10 mil）。
 
 extractor 取值为 pymupdf-版本（如 pymupdf-2.2，支持多页与旋转页）或 stdlib-simple-pdf-v1。后者是 PyMuPDF 缺失时的内置受控解析，只处理单页标准字体与简单矢量算符，不声称通用 PDF 覆盖；多页输入在缺少 PyMuPDF 时按提取能力不足处理并提示安装。
 
 ## 多页与密集页
 
-- 多页：geometry_normalize.py 对每个页面独立归一，对象 id 带页前缀（如 p2_c3 / p2_w7），coordinates 与 union-find 连通只在本页内生效，绝不跨页误连。geometry.json 顶层 pages 为页数，dense_pages 为密集页列表。
+- 多页：geometry_normalize.py 对每个页面独立归一，对象 id 带页前缀（如 p2_c3 / p2_w7），coordinates 与 union-find 连通只在本页内生效，绝不跨页误连。geometry.json 顶层 pages 为页数，dense_pages 为密集页列表，page_sizes 为 `[{page, width, height}]`（PDF 点，取自 raw.file_checks.page_facts），供写入阶段按页贴合 A4 图框对齐布局。
 - 密集页：某页文本中位字号缩放系数 k = clamp(median_size/12, 0.25, 1.5) 小于 0.75 时判为密集页（典型为 A3 横向、4–5pt 小字号的 CAD 导出）。该页不做逐引脚几何与网络提取，只产出元件清单：位号、值（同行优先、其次位号下方）、封装（C0402/R0603 等封装 token 只作封装，不当作位号）、前缀推断轮廓签名，pins 为空，pin_geometry 为 unresolved_dense；导线取长度 ≥12k 的线元作为候选，网络标签与结点只作清点。下游 net_build 不为其生成网络，ir_build 为每个密集页产出 high 级 pins 校对项，绝不伪造引脚坐标或连接关系。
 
 ## 13 项判定

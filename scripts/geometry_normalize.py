@@ -727,10 +727,24 @@ def normalize(raw):
         for marker in result["nc_markers"]:
             nc_markers.append(marker)
 
+    page_sizes = []
+    for row in (raw.get("file_checks") or {}).get("page_facts") or []:
+        if not isinstance(row, dict):
+            continue
+        width, height = row.get("width"), row.get("height")
+        if isinstance(width, (int, float)) and isinstance(height, (int, float)) and width > 0 and height > 0:
+            page_sizes.append({
+                "page": int(row.get("page", len(page_sizes) + 1) or (len(page_sizes) + 1)),
+                "width": round(float(width), 3),
+                "height": round(float(height), 3),
+            })
+    page_sizes.sort(key=lambda row: row["page"])
+
     return {
         "schema_version": "1.0",
         "units": {"kind": "sch", "per_unit": "10mil", "grid": GRID_UNITS},
         "pages": pages,
+        "page_sizes": page_sizes,
         "dense_pages": dense_pages,
         "components": components,
         "wires": wires,

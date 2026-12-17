@@ -12,7 +12,7 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
 {
   "schema_version": "1.1",
   "run_id": "case01-run001",
-  "source": {"file": "schematic.pdf", "pages": 1, "extractor": "pymupdf-2.2"},
+  "source": {"file": "schematic.pdf", "pages": 1, "page_sizes": [{"page": 1, "width": 600.0, "height": 400.0}], "extractor": "pymupdf-2.2"},
   "units": {"kind": "sch", "per_unit": "10mil", "scale": 1.0},
   "scope_result": {
     "scope_version": "v0.3-13",
@@ -36,6 +36,7 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
     "decision": "auto",
     "symbol_ref": {"table_version": "1.1", "symbol_key": "SCH_RESISTOR_2PIN", "pin_count": 2, "pin_numbering_rule": "standard_horizontal"},
     "library_binding": {"library_uuid": "0819f05c4eef4c71ace90d822a990e87", "device_name": "HoAR0603-1/10W-10KR-0.1%-TCR25", "symbol_uuid": "6263454ff6d242378fb52c1a537b6c0c", "supplier_id": "C5123581", "footprint": "R0603", "keyword": "10k 0603 1%", "selection_basis": "single_winner", "candidates_count": 1},
+    "symbol_bbox": {"x1": -10.0, "y1": -4.0, "x2": 10.0, "y2": 4.0},
     "pin_map": {"map": {"1": "1", "2": "2"}, "basis": "number", "unresolved": []},
     "library_candidates": [],
     "chosen_candidate": null,
@@ -70,6 +71,8 @@ IR 层单点坐标统一为对象 `{"x": number, "y": number}`（components、pi
 多页与密集页字段：components/wires/netlabels 顶层对象均带 `page`（1 起）；`source.pages` 为 PDF 总页数。常规页元件 `pin_geometry` 为空串（缺省，引脚几何已提取）；密集页元件 `pin_geometry` 为 `unresolved_dense`、`pins` 为空数组、`symbol_verified` 为 false，值/封装来自标签块，轮廓签名由位号前缀确定性推断（如 R→rect_2pin、C→parallel_2pin、U→rect_multipin）。密集页元件可只有 library_binding 而无 pin_map（pin_map 为空 map 或 null），此类元件只落位符号本体，不进入布线；ir_build 强制其 needs_review=true、decision=review、auto_accept_gate=false，并为每个密集页生成一条 `kind="pins"`、`severity="high"`、`ref="page<N>"` 的 review_item，同时 provenance.degraded=true。多页写入后回读时，未落位元件如实产生 designator_missing diff，b2_pass 保持 false。
 
 library_binding 只在 symbol_resolve.py --mode api 拿到唯一解时写入：library_uuid、device_name、symbol_uuid、supplier_id、footprint 取自系统库响应，keyword 与 selection_basis 记录判定依据（single_winner、same_symbol）。pin_map 形如 {"map": {pdf_pin: lib_pin}, "basis": "number" | "semantic_name", "unresolved": [...]}；二极管、LED、三极管只认语义引脚名，禁止按左右位置或编号猜极性；unresolved 非空时该器件不进入写入。
+
+布局字段：`source.page_sizes` 为逐页 PDF 尺寸 `[{page, width, height}]`（PDF 点，来自 geometry.page_sizes），`components[].position` 始终是 PDF 显示坐标（页面左上原点、y 向下），由 plan_placement 在写入前换算到嘉立创原理图坐标（A4 图框左下原点、x 向右、y 向上、10 mil 单位）：等比缩放并居中贴合图框 `s = min(1170/W, 825/H)`、`ox = (1170 − W·s)/2`、`oy = (825 − H·s)/2`，`x_sch = ox + x·s`、`y_sch = oy + (H − y)·s`；缺页尺寸时按页聚类并翻转 Y、以 100/72 单位/点缩放。`symbol_bbox` 为库符号 fullBBox 相对锚点的包围盒 `{x1,y1,x2,y2}`（10 mil 单位，x1<x2、y1<y2），来自 lib_Symbol.getGeometry；布局用其中心把符号本体对齐 PDF 位置，并在同页包围盒重叠时做最小网格避让。二者均为可选增强字段：缺省时仍可写入（默认保守包围盒），validate_ir 不强制要求。
 
 自动接受门禁：scope_result.scope_in 为真，条目 confidence_source 为 rule 且 confidence 等于 1.0，needs_review 为 false，无对应 review_item，provenance.degradation_kind 为 none，五项同时成立才写 decision 为 auto。全局 all_auto 还要求 review_items 为空数组。
 

@@ -223,10 +223,61 @@ def _check_planner(errors, table):
             errors.append("plan_placement must snap to the 10-unit grid: " + row["designator"])
         if row["x"] < 100 or row["y"] < 100:
             errors.append("plan_placement must respect the margin: " + row["designator"])
-    if first["components"][0]["x"] == first["components"][1]["x"]:
+    if first["components"][0]["x"] == first["components"][1]["x"] and first["components"][0]["y"] == first["components"][1]["y"]:
         errors.append("plan_placement must shift colliding components")
     if not any(note.get("note") == "position_collision_shifted" for note in first["notes"]):
         errors.append("plan_placement must record the collision shift as a note")
+    if (first.get("layout") or {}).get("pages", [{}])[0].get("mode") != "cluster_fit":
+        errors.append("plan_placement without page sizes must report cluster_fit layout")
+
+    # PDF page fit: schematic Y points up, so PDF top maps to larger schematic Y.
+    page_ir = {
+        "run_id": "layouttest",
+        "source": {"pages": 1, "page_sizes": [{"page": 1, "width": 842.0, "height": 595.0}]},
+        "components": [
+            {"id": "a", "designator": "R1", "symbol_class": "resistor", "position": {"x": 100, "y": 100},
+             "library_binding": binding, "pin_map": pin_map,
+             "symbol_bbox": {"x1": -10, "y1": -4, "x2": 10, "y2": 4}},
+            {"id": "b", "designator": "R2", "symbol_class": "resistor", "position": {"x": 700, "y": 500},
+             "library_binding": binding, "pin_map": pin_map,
+             "symbol_bbox": {"x1": -10, "y1": -4, "x2": 10, "y2": 4}},
+        ],
+    }
+    fitted = sch_plan.plan_placement(page_ir)
+    rows = {row["designator"]: row for row in fitted["components"]}
+    if rows["R1"]["x"] >= rows["R2"]["x"] or rows["R1"]["y"] <= rows["R2"]["y"]:
+        errors.append("plan_placement must flip PDF Y into schematic Y-up page coordinates")
+    if abs(rows["R1"]["x"] - 140) > 10 or abs(rows["R1"]["y"] - 690) > 10:
+        errors.append("plan_placement page fit coordinates off: R1=" + str((rows["R1"]["x"], rows["R1"]["y"])))
+    if abs(rows["R2"]["x"] - 970) > 10 or abs(rows["R2"]["y"] - 130) > 10:
+        errors.append("plan_placement page fit coordinates off: R2=" + str((rows["R2"]["x"], rows["R2"]["y"])))
+    layout = fitted.get("layout") or {}
+    if layout.get("coordinate_system") != "schematic_x_right_y_up" or (layout.get("pages") or [{}])[0].get("mode") != "page_fit":
+        errors.append("plan_placement must report page_fit layout metadata")
+
+    # Overlap avoidance uses the symbol bounding box, keeping the gap.
+    collide = {
+        "run_id": "collisiontest",
+        "source": {"pages": 1, "page_sizes": [{"page": 1, "width": 842.0, "height": 595.0}]},
+        "components": [
+            {"id": "c", "designator": "R1", "symbol_class": "resistor", "position": {"x": 100, "y": 100},
+             "library_binding": binding, "pin_map": pin_map,
+             "symbol_bbox": {"x1": -10, "y1": -4, "x2": 10, "y2": 4}},
+            {"id": "d", "designator": "R2", "symbol_class": "resistor", "position": {"x": 100, "y": 100},
+             "library_binding": binding, "pin_map": pin_map,
+             "symbol_bbox": {"x1": -10, "y1": -4, "x2": 10, "y2": 4}},
+        ],
+    }
+    moved = sch_plan.plan_placement(collide)
+    boxes = []
+    for row in moved["components"]:
+        boxes.append((row["x"] - 10, row["y"] - 4, row["x"] + 10, row["y"] + 4))
+    a, b = boxes
+    if not (a[2] + sch_plan.COLLISION_GAP <= b[0] or b[2] + sch_plan.COLLISION_GAP <= a[0]
+            or a[3] + sch_plan.COLLISION_GAP <= b[1] or b[3] + sch_plan.COLLISION_GAP <= a[1]):
+        errors.append("plan_placement must keep COLLISION_GAP between symbol bounding boxes")
+    if not any(note.get("note") == "position_collision_shifted" for note in moved["notes"]):
+        errors.append("plan_placement must record bbox overlap shift")
 
     equal = sch_plan.build_pin_map(
         "resistor", "pin1_2", ["1", "2"],
