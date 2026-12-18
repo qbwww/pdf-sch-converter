@@ -133,6 +133,7 @@ def preflight(ir, env, options):
         binding = comp.get("library_binding")
         pin_map = comp.get("pin_map")
         bound = isinstance(binding, dict) and binding.get("library_uuid") and binding.get("device_name")
+        custom = isinstance(binding, dict) and binding.get("source") == "custom_symbol"
         mapped = isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved")
         if dense:
             # Dense pages have no extracted pin geometry: a bound component is
@@ -144,7 +145,7 @@ def preflight(ir, env, options):
         if not bound:
             problems.append(designator + "@p" + str(page) + ": library_binding_missing")
             continue
-        if not mapped:
+        if not mapped and not custom:
             problems.append(designator + "@p" + str(page) + ": pin_map_unresolved")
             continue
         placeable += 1
@@ -177,6 +178,10 @@ need(eda.dmt_Schematic, 'dmt_Schematic', 'createSchematic');
 need(eda.sch_SourcePrimitiveComponent, 'sch_SourcePrimitiveComponent', 'add');
 need(eda.sch_SourcePin, 'sch_SourcePin', 'getGeometry');
 need(eda.sch_SourceDocument, 'sch_SourceDocument', 'waitForPersistReady');
+need(eda.lib_Symbol, 'lib_Symbol', 'copy');
+need(eda.lib_Symbol, 'lib_Symbol', 'getGeometry');
+need(eda.lib_Device, 'lib_Device', 'search');
+need(eda.lib_Device, 'lib_Device', 'create');
 out.surface = 'ok';
 let identity = a.identity || null;
 const needPages = Math.max(1, parseInt(a.pagesNeeded || 1, 10) || 1);
@@ -238,6 +243,56 @@ if (!identity) {
   out.pages = pages.map(p => ({ page: p.page, schematicName: p.schematicName, pageName: p.pageName }));
 }
 out.identity = identity;
+// Custom symbols for parts that neither value nor footprint could bind in the
+// system library: copy a real generic system symbol into the project library
+// (lib_Symbol.copy -> returns the new symbol uuid), create a device for it,
+// and place that device with the schematic Value property.
+if (a.customSymbols && a.customSymbols.length) {
+  const custom = {};
+  for (const cs of a.customSymbols) {
+    const name = cs.device_name;
+    try {
+      let seed = null;
+      let seedKeyword = '';
+      const wanted = parseInt(cs.pin_count || 0, 10) || 0;
+      for (const kw of (cs.seed_keywords || [])) {
+        let list = [];
+        try { list = (await eda.lib_Device.search(kw, undefined, undefined, undefined, 10, 1)) || []; }
+        catch (e) { list = []; }
+        for (const cand of list) {
+          if (!(cand && cand.symbolUuid && cand.libraryUuid && cand.supplierId)) continue;
+          if (wanted > 0) {
+            let np = -1;
+            try {
+              const g = await eda.lib_Symbol.getGeometry(cand.symbolUuid, cand.libraryUuid);
+              np = ((g && g.pins) || []).length;
+            } catch (e) { np = -1; }
+            // Only copy a generic symbol whose real pin count matches the
+            // requested class/part count; never present a 16-pin symbol as 2P.
+            if (np !== wanted) continue;
+          }
+          seed = cand;
+          break;
+        }
+        if (seed) { seedKeyword = kw; break; }
+      }
+      if (!seed) { custom[name] = { ok: false, error: 'seed_not_found' }; continue; }
+      const copyUuid = await eda.lib_Symbol.copy(seed.symbolUuid, seed.libraryUuid, identity.projectId, [], cs.symbol_name);
+      if (!copyUuid) { custom[name] = { ok: false, error: 'symbol_copy_failed' }; continue; }
+      const dev = await eda.lib_Device.create(
+        identity.projectId, name, [], { symbolUuid: copyUuid, symbolType: 2 }, cs.symbol_name,
+        { designator: cs.prefix || 'U', addIntoBom: true, addIntoPcb: true }
+      );
+      if (!dev) { custom[name] = { ok: false, error: 'device_create_failed', symbol_uuid: copyUuid }; continue; }
+      custom[name] = { ok: true, device_name: name, symbol_uuid: copyUuid, device_uuid: dev,
+                       library_uuid: identity.projectId, seed: seed.name || '', seed_keyword: seedKeyword };
+    } catch (e) {
+      custom[name] = { ok: false, error: String(e).slice(0, 200) };
+    }
+  }
+  identity.custom = custom;
+  out.custom = custom;
+}
 const pmFor = (page) => {
   const pages = identity.pages || [];
   const want = parseInt(page || 1, 10) || 1;
@@ -249,9 +304,21 @@ out.pages = (identity.pages || []).map(p => ({ page: p.page, schematicName: p.sc
 for (const c of (a.components || [])) {
   const page = parseInt(c.page || 1, 10) || 1;
   const pm = pmFor(page);
+  let placeLib = c.library_uuid;
+  let placeName = c.device_name;
+  if (c.custom_symbol) {
+    const cs = (identity.custom || {})[c.custom_symbol.device_name];
+    if (!cs || !cs.ok) {
+      out.errors.push({ designator: c.designator, page: page, stage: 'custom_symbol',
+                        error: (cs && cs.error) || 'custom_symbol_unavailable' });
+      continue;
+    }
+    placeLib = cs.library_uuid;
+    placeName = cs.device_name;
+  }
   const res = await eda.sch_SourcePrimitiveComponent.add({
     projectId: identity.projectId, schematicName: pm.schematicName, pageName: pm.pageName,
-    libraryUuid: c.library_uuid, name: c.device_name, x: c.x, y: c.y, designator: c.designator,
+    libraryUuid: placeLib, name: placeName, x: c.x, y: c.y, designator: c.designator,
     properties: c.properties || {}
   });
   if (!res || !res.ok) {
@@ -435,10 +502,18 @@ def write(ir, out_dir, run_id, options, env):
 
     pages_needed = int(info.get("pages", 1) or 1)
     components = sorted(placement["components"], key=lambda row: int(row.get("page", 1) or 1))
+    custom_specs = []
+    seen_custom = set()
+    for row in components:
+        spec = row.get("custom_symbol")
+        if isinstance(spec, dict) and spec.get("device_name") and spec["device_name"] not in seen_custom:
+            seen_custom.add(spec["device_name"])
+            custom_specs.append(spec)
     batches = _chunks(components, PLACE_BATCH) or [[]]
     opened_pages = []
     open_errors = []
     netlist_pages = []
+    custom_created = {}
 
     with cli_bridge.session(executable, cli_ev) as handle:
         session_id = handle["session_id"]
@@ -453,12 +528,16 @@ def write(ir, out_dir, run_id, options, env):
                 args["identity"] = identity
             else:
                 args["pagesNeeded"] = pages_needed
+                if custom_specs:
+                    args["customSymbols"] = custom_specs
             value = _call(executable, session_id, "place_%02d" % index, PLACE_JS, cli_ev, args, 180000, invocations)
             if value.get("identity") and identity is None:
                 identity = value["identity"]
                 page_uuid = value.get("pageUuid", "") or ""
                 project_uuid = value.get("projectId", "") or identity.get("projectId", "")
                 created_name = value.get("createdProjectName") or created_name
+            if value.get("custom"):
+                custom_created.update(value.get("custom"))
             placed.extend(value.get("placed", []))
             place_errors.extend(value.get("errors", []))
             for designator, pin_rows in (value.get("pins") or {}).items():
@@ -482,6 +561,13 @@ def write(ir, out_dir, run_id, options, env):
             comp_key = comp.get("id") or designator
             page = int(comp.get("page", 1) or 1)
             pin_map = comp.get("pin_map")
+            binding = comp.get("library_binding") if isinstance(comp.get("library_binding"), dict) else {}
+            if binding.get("source") == "custom_symbol":
+                # Project-library placeholder symbol: placed for layout only.
+                # Its connectivity is not covered by the IR pin_map contract,
+                # so it is never wired (unwired diffs stay visible in review).
+                pin_maps[comp_key] = {"map": {}, "basis": None, "unresolved": []}
+                continue
             if isinstance(pin_map, dict) and pin_map.get("map") and not pin_map.get("unresolved"):
                 pin_maps[comp_key] = pin_map
                 continue
@@ -564,6 +650,7 @@ def write(ir, out_dir, run_id, options, env):
         "pins": pins,
         "persist": persist,
         "netlist_chars": len(safe_netlist),
+        "custom_symbols": custom_created,
     }
     dump_json(cli_ev / "place_result.json", place_result)
 
@@ -602,6 +689,7 @@ def write(ir, out_dir, run_id, options, env):
     degraded = bool(
         place_errors or wire_errors or wiring.get("conflicts") or persist.get("ok") is False
         or placement.get("unplaceable") or open_errors or len(opened_pages) < len(pages)
+        or custom_specs
     )
     for row in wiring.get("unwired_pins", []):
         if row.get("reason") != "no_net":
@@ -646,6 +734,13 @@ def write(ir, out_dir, run_id, options, env):
         },
         "placement": {"requested": len(ir.get("components", [])), "placed": len(placed), "errors": place_errors,
                       "unplaceable": placement.get("unplaceable", [])},
+        "custom_symbols": {
+            "requested": len(custom_specs),
+            "created": sum(1 for row in custom_created.values() if isinstance(row, dict) and row.get("ok")),
+            "failed": [{"device_name": k, **v} for k, v in sorted(custom_created.items())
+                       if not (isinstance(v, dict) and v.get("ok"))],
+            "details": {k: v for k, v in sorted(custom_created.items())},
+        },
         "wiring": {
             "wires_added": wires_added,
             "labels_added": labels_added,

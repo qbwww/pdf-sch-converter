@@ -207,6 +207,28 @@ def main():
         actual = result.get("actual", actual)
         if verifiable:
             diffs = diffs + compare(expected, actual, unmapped)
+            # Honest boundaries: components left out of the project (duplicate
+            # same-page designators, unbound parts) and dense-page components
+            # whose pin geometry was never extracted cannot be certified by the
+            # netlist readback even when the exported designator set matches.
+            for row in (backend_report.get("placement") or {}).get("unplaceable", []):
+                diffs.append({
+                    "kind": "component_unplaced",
+                    "ref": row.get("designator", ""),
+                    "page": row.get("page"),
+                    "reason": row.get("reason", ""),
+                })
+            dense_count = sum(
+                1 for comp in ir.get("components", [])
+                if comp.get("pin_geometry") == "unresolved_dense"
+            )
+            if dense_count:
+                diffs.append({
+                    "kind": "pin_geometry_unresolved",
+                    "ref": "unresolved_dense",
+                    "detail": str(dense_count) + " dense-page components have no extracted pin geometry; "
+                              "their connectivity is not verified by the netlist readback",
+                })
         if isinstance(result.get("checks"), dict):
             checks.update(result["checks"])
         format_gate = backend_report.get("format_validate") or {}

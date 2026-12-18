@@ -83,6 +83,17 @@ def _dense_unresolved(component):
     return component.get("pin_geometry") == "unresolved_dense"
 
 
+def _custom_binding(component):
+    """True when the binding is fulfilled by a project-library custom symbol.
+
+    Such a symbol is created at write time, so its pin geometry does not exist
+    yet during planning: placement may proceed and the backend derives the pin
+    map from the placed symbol afterwards (unresolvable maps stay unwired).
+    """
+    binding = _binding_of(component)
+    return bool(binding and binding.get("source") == "custom_symbol" and binding.get("device_name"))
+
+
 def _page_sizes(ir):
     sizes = {}
     for row in (ir.get("source") or {}).get("page_sizes") or []:
@@ -153,15 +164,26 @@ def plan_placement(ir, opts=None):
     placeable = []
     sizes = _page_sizes(ir)
     page_extents = {}
+    seen_page_refs = set()
     for comp in ir.get("components", []):
         designator = comp.get("designator", "")
         binding = _binding_of(comp)
         if binding is None or not binding.get("library_uuid") or not binding.get("device_name"):
             unplaceable.append({"designator": designator, "page": component_page(comp), "reason": "no_library_binding"})
             continue
-        if not _pin_map_ready(comp) and not _dense_unresolved(comp):
+        if not _pin_map_ready(comp) and not _dense_unresolved(comp) and not _custom_binding(comp):
             unplaceable.append({"designator": designator, "page": component_page(comp), "reason": "pin_map_unresolved"})
             continue
+        # A schematic sheet cannot hold two symbols with the same designator.
+        # Dense-page inventories may repeat a reference: keep the first
+        # (deterministic IR order) and list the rest for manual review.
+        ref_key = (component_page(comp), designator)
+        if designator and ref_key in seen_page_refs:
+            unplaceable.append({"designator": designator, "page": component_page(comp),
+                                "reason": "duplicate_designator_on_page"})
+            continue
+        if designator:
+            seen_page_refs.add(ref_key)
         placeable.append((comp, binding))
         page = component_page(comp)
         position = comp.get("position") or {}
@@ -250,6 +272,9 @@ def plan_placement(ir, opts=None):
                 "device_name": binding.get("device_name", ""),
                 "symbol_uuid": binding.get("symbol_uuid", ""),
                 "properties": properties,
+                "custom_symbol": (
+                    binding.get("custom_symbol") if binding.get("source") == "custom_symbol" else None
+                ),
             }
         )
     return {

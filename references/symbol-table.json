@@ -37,6 +37,16 @@
     "transistor": ["{value}", "{value} {package}"],
     "connector": ["{value}", "{value} {package}"]
   },
+  "custom_symbols": {
+    "resistor": {"pin_count": 2, "prefix": "R", "seed_keywords": ["R{package}", "R0402", "R0603"]},
+    "capacitor": {"pin_count": 2, "prefix": "C", "seed_keywords": ["C{package}", "C0402", "C0603"]},
+    "inductor": {"pin_count": 2, "prefix": "L", "seed_keywords": ["L{package}", "L0402", "L0603"]},
+    "diode": {"pin_count": 2, "prefix": "D", "seed_keywords": ["SOD-123", "SOD-323"]},
+    "led": {"pin_count": 2, "prefix": "LED", "seed_keywords": ["LED{package}", "LED0603", "LED0402"]},
+    "transistor": {"pin_count": 3, "prefix": "Q", "seed_keywords": ["SOT-23", "SOT-323"]},
+    "ic": {"pin_count": 8, "prefix": "U", "seed_keywords": ["SOP-{pin_count}", "TSSOP-{pin_count}", "SOIC-{pin_count}", "DIP-{pin_count}", "SOP-8"]},
+    "connector": {"pin_count": 2, "prefix": "J", "seed_keywords": ["HDR-TH_{pin_count}P", "2.54-{pin_count}P", "HDR-{pin_count}P", "HDR-{pin_count}"]}
+  },
   "class_filter": {
     "resistor": {
       "include": "^R[0-9]{4}\\b|RMC[0-9]{4}|^R[0-9]{4}",

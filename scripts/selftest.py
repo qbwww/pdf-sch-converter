@@ -343,6 +343,61 @@ def _check_planner(errors, table):
     if wiring["conflicts"]:
         errors.append("plan_wiring reported unexpected conflicts")
 
+    # Footprint fallback: matches by package only, ignores value, filters class.
+    import symbol_resolve
+
+    ctx = {"table": table, "symbol_class": "resistor", "value_token": "",
+           "package_token": "0402", "footprint_prefix": "r", "keyword": "R0402"}
+    fp_candidates = [
+        {"name": "GRM155R71C104KA88", "supplierId": "C100", "symbolUuid": "symC",
+         "libraryUuid": "lib", "footprintName": "C0402"},
+        {"name": "RES_47K", "supplierId": "C200", "symbolUuid": "symB",
+         "libraryUuid": "lib", "footprintName": "R0402_L2.0"},
+        {"name": "RES_100K", "supplierId": "C150", "symbolUuid": "symA",
+         "libraryUuid": "lib", "footprintName": "R0402"},
+    ]
+    fp_out = symbol_resolve.select_footprint_candidate(fp_candidates, ctx)
+    chosen = fp_out.get("choice") or {}
+    if fp_out.get("basis") != "footprint_match" or chosen.get("supplierId") != "C150":
+        errors.append("footprint fallback must pick the deterministic same-class R0402 winner: " + str(fp_out))
+    custom = symbol_resolve.custom_symbol_spec(
+        {"symbol_class": "resistor", "package": "", "pin_count": 2}, table,
+    )
+    if (custom or {}).get("device_name") != "PDF2SCH_CUSTOM_RESISTOR_2P" or "R" in custom.get("seed_keywords", []):
+        errors.append("custom symbol spec must skip package templates and name deterministically")
+
+    # Duplicate designators on one sheet: keep the first, list the rest.
+    dup_ir = {
+        "run_id": "duptest",
+        "components": [
+            {"id": "a", "designator": "R1", "symbol_class": "resistor", "position": {"x": 10, "y": 10},
+             "library_binding": binding, "pin_map": pin_map},
+            {"id": "b", "designator": "R1", "symbol_class": "resistor", "position": {"x": 50, "y": 10},
+             "library_binding": binding, "pin_map": pin_map},
+        ],
+    }
+    dup_plan = sch_plan.plan_placement(dup_ir)
+    if len(dup_plan["components"]) != 1 or [row.get("reason") for row in dup_plan["unplaceable"]] != ["duplicate_designator_on_page"]:
+        errors.append("plan_placement must keep the first same-page designator and list the duplicate")
+
+    # Custom-symbol binding: placeable without an IR pin map, spec propagated.
+    custom_binding = {
+        "library_uuid": "@project", "device_name": "PDF2SCH_CUSTOM_CAPACITOR_2P",
+        "symbol_uuid": "", "supplier_id": "", "source": "custom_symbol",
+        "custom_symbol": {"device_name": "PDF2SCH_CUSTOM_CAPACITOR_2P", "symbol_class": "capacitor",
+                          "pin_count": 2, "prefix": "C", "package": "", "seed_keywords": ["C0402"]},
+    }
+    custom_plan = sch_plan.plan_placement({
+        "run_id": "customtest",
+        "components": [
+            {"id": "a", "designator": "C1", "symbol_class": "capacitor", "position": {"x": 10, "y": 10},
+             "library_binding": custom_binding, "pin_map": None},
+        ],
+    })
+    custom_rows = custom_plan["components"]
+    if len(custom_rows) != 1 or (custom_rows[0].get("custom_symbol") or {}).get("device_name") != "PDF2SCH_CUSTOM_CAPACITOR_2P":
+        errors.append("plan_placement must allow custom-symbol bindings and propagate their spec")
+
 
 def _check_netlist(errors):
     import verify_roundtrip
